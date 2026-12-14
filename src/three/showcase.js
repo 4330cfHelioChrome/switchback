@@ -52,12 +52,23 @@ export function buildSky() {
         vec3 d = normalize(vDir);
         vec3 base = mix(vec3(0.30,0.36,0.44), vec3(0.08,0.12,0.24), smoothstep(-0.05, 0.75, d.y));
         base += vec3(0.25,0.15,0.08) * smoothstep(0.25, 0.0, abs(d.y - 0.02));
-        vec2 sg = floor(vec2(atan(d.x, d.z) * 40.0, d.y * 60.0));
-        float st = step(0.985, h(sg)) * smoothstep(0.1, 0.5, d.y);
+        vec2 sgp = vec2(atan(d.x, d.z) * 40.0, d.y * 60.0); vec2 sg = floor(sgp);
+        float st = step(0.985, h(sg)) * smoothstep(0.1, 0.5, d.y) * smoothstep(0.32, 0.0, length(fract(sgp) - 0.5)); // round points, not cells
         base += vec3(st) * (0.6 + 0.4 * sin(uTime * 2.0 + h(sg + 3.0) * 30.0));
         float y = smoothstep(-0.2, 0.8, d.y);
         vec3 show = mix(uA, uB, 1.0 - y);
         int m = int(uMode + 0.5);
+        // shared majesty layers: domain-warped nebula, fine twinkling stars, a soft galactic band and horizon glow
+        vec2 q = d.xz / (abs(d.y) + 0.35) * 1.4;
+        vec2 wv = vec2(fbm(q * 0.8 + uTime * 0.015), fbm(q * 0.8 + vec2(5.2, 1.3) - uTime * 0.012));
+        float neb = fbm(q * 1.3 + wv * 2.2);
+        float hi = smoothstep(-0.05, 0.45, d.y);
+        show += mix(uC, uB, wv.x) * pow(neb, 2.2) * 0.75 * hi;
+        show += uC * 0.22 * smoothstep(0.25, 0.0, abs(dot(d, normalize(vec3(0.6, 0.55, -0.6))) )) * (0.5 + neb) * hi;
+        vec2 sg2 = floor(q * 55.0); float r2 = h(sg2);
+        float tw = 0.55 + 0.45 * sin(uTime * (2.0 + r2 * 3.0) + r2 * 60.0);
+        show += vec3(0.9, 0.95, 1.0) * step(0.985, r2) * tw * hi * (m == 5 ? 0.2 : 1.0) * smoothstep(0.6, 0.0, length(fract(q * 55.0) - 0.5) * 2.0);
+        show += uB * 0.55 * exp(-abs(d.y - 0.02) * 12.0);
         if (m == 1) {
           float w = sin(d.x*5.0 + uTime*0.6 + sin(d.z*3.0 + uTime*0.4)*1.5)*0.5+0.5;
           float band = smoothstep(0.28, 0.0, abs(d.y - 0.3 - 0.22*w));
