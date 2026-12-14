@@ -125,7 +125,7 @@ export default function App() {
     note(text);
     // rare cards play a longer animation, so everyone waits a little longer
     const tier = event.type === 'play' ? cardMeta(event.card).tier : 0;
-    const extra = event.type === 'play' && isShowcase(event.card) ? 3800 : tier === 4 ? 600 : 0;
+    const extra = event.type === 'play' && isShowcase(event.card) ? 6800 : tier === 4 ? 600 : 0;
     extraDelay.current = extra;
     setBusy(true);
     clearTimeout(busyTimer.current);
