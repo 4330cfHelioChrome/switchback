@@ -2,7 +2,6 @@ import { sfx } from './audio.js';
 import { useEffect, useRef, useState } from 'react';
 import { createGame, isPlayable, canDraw, playCard, change, drawCard, MIN_PLAYERS, MAX_PLAYERS, TURN_SECONDS } from './game/rules.js';
 import { botMove } from './game/bot.js';
-import { Scene3D } from './three/Scene3D.js';
 import { cardMeta, isShowcase, isMini } from './game/cardStyle.js';
 
 const HUMAN = 0;
@@ -63,16 +62,20 @@ export default function App() {
   const startedGame = useRef(null);
   useEffect(() => {
     if (!inGame) { setLoading(true); return; }
-    const scene = new Scene3D(canvasRef.current, overlayRef.current, {
-      avatars: AVATARS,
-      onCardClick: (n) => clickRef.current(n),
-      onReady: () => setLoading(false),
-      safe,
+    let scene = null, dead = false;
+    import('./three/Scene3D.js').then(({ Scene3D }) => {
+      if (dead) return;
+      scene = new Scene3D(canvasRef.current, overlayRef.current, {
+        avatars: AVATARS,
+        onCardClick: (n) => clickRef.current(n),
+        onReady: () => setLoading(false),
+        safe,
+      });
+      scene.reset(startedGame.current);
+      sceneRef.current = scene;
+      if (location.search.includes('debug')) window.__scene = scene;
     });
-    scene.reset(startedGame.current);
-    sceneRef.current = scene;
-    if (location.search.includes('debug')) window.__scene = scene;
-    return () => { scene.dispose(); sceneRef.current = null; };
+    return () => { dead = true; scene?.dispose(); sceneRef.current = null; };
   }, [inGame]);
 
   function start() {
@@ -132,7 +135,7 @@ export default function App() {
       } else setTimeLeft(left);
     }, 250);
     return () => clearInterval(id);
-  }, [game]);
+  }, [game, busy, loading]);
 
   function commit(next, event, text) {
     setGame(next);
@@ -214,7 +217,7 @@ export default function App() {
         <canvas ref={canvasRef} />
         {loading && <div className="loading"><div className="spinner" />Setting the table...</div>}
         <div className="overlay" ref={overlayRef} />
-        <button className="sound-btn" title="Sound" onClick={() => { sfx.unlock(); sfx.setMuted(!muted); setMuted(!muted); }}>{muted ? '🔇' : '🔊'}</button>
+        <button className="sound-btn" title="Sound" aria-label={muted ? "Unmute" : "Mute"} onClick={() => { sfx.unlock(); sfx.setMuted(!muted); setMuted(!muted); }}>{muted ? '🔇' : '🔊'}</button>
       </div>
 
       <div className="hud top">
@@ -232,8 +235,8 @@ export default function App() {
       {toast && <div className="toast">{toast}</div>}
 
       <div className="hud actions">
-        <button disabled={!myTurn || busy} onClick={onChange}>⇅ Change</button>
-        <button disabled={!myTurn || busy} onClick={onDraw}>＋ Draw 1</button>
+        <button disabled={!myTurn || busy} onClick={onChange} aria-label="Change direction and skip turn">⇅ Change</button>
+        <button disabled={!myTurn || busy} onClick={onDraw} aria-label="Draw one card and skip turn">＋ Draw 1</button>
       </div>
 
       <div className={`chat ${chatOpen ? '' : 'closed'}`}>
