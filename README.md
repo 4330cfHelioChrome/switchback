@@ -30,6 +30,8 @@ npm run build   # production build to dist/
 | `src/three/fx.js` | Direction arrow and one-shot effects. |
 | `src/three/showcase.js` | Per-card cinematics for 1-5 and 100-104 (follow camera, landing camera, effects, sky). |
 | `src/three/pixelfx.js` | Pixel-art sprite particles (snow, embers, flames, coins, sparks, rain, ash, ice shards), generated at runtime. |
+| `src/three/room.js` | The lounge around the table (floor, rug, walls, sconces, art, pendant lamp with light cone and dust) and the drinks/chips at each seat. |
+| `src/three/post.js` | Post-processing: bloom, vignette, contrast curve, film grain. |
 | `src/three/themeprops.js` | 3D scenery for themes 6-10 and 95-99 (jellyfish, crystals, trees, moon, gears, dunes, sakura, neon grid, crown, code rain). |
 | `src/three/cardThemes.js` | Theme art painted on the faces of cards 1-5 and 100-104. |
 | `src/audio.js` | Synthesized sound effects (WebAudio). |
@@ -38,6 +40,7 @@ npm run build   # production build to dist/
 
 ## Changelog
 
+- 0.23.0: Visual quality pass. New card-lounge room (`room.js`): plank floor, round patterned rug, panelled walls with damask wallpaper, warm wall sconces with glow, framed art, and a brass pendant lamp with a soft volumetric light cone and drifting dust; the walls fade away while a cinematic shows its own sky. Post-processing (`post.js`, high quality only): soft bloom on bright effects and particles, vignette, gentle contrast curve and fine film grain. Warmer, moodier lighting with a fill light and a cool back light. Drinks and chip stacks in front of each bot. Faces: coloured irises with eye highlights and blush; smoother heads. Brass table trim and a smoother wooden rim.
 - 0.22.0: Quality audit. Fixed: the 20-second turn timer never started after a bot's turn (it only ran when the game state changed while no animation was busy). Faster start: the 3D scene is now loaded on demand and three.js is split into its own chunk (menu bundle 889 kB -> 158 kB). GPU memory (geometries, textures) is freed when a game ends. Buttons got aria-labels. Verified: 1,200 bot-only games across 3-6 players always finish, never lose a card (104 always accounted for).
 - 0.21.0: Backdrops of the ten extreme cards redone to feel natural and mysterious: three hazy mountain-ridge layers (painted per theme, fainter with distance), drifting mist, twinkling stars on night themes, and a softer landmark per theme (glow sun, aurora curtains, shattered moon with orbiting shards, storm clouds with distant bolts, ringed planet, volcano with ember arcs, giant star with nebula).
 - 0.20.0: Grand distant backdrops for the ten extreme cards (ice peaks, aurora curtains, blizzard vortex, glacier walls, shattered moon, gold pyramids, supercell storm, ringed planet with asteroids, erupting volcano, giant star with nebula). Supernova (104) now ends with the star exploding and a full-screen white-out. Camera far plane raised to 100.
