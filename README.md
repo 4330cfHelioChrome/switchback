@@ -22,10 +22,13 @@ npm run build   # production build to dist/
 | `src/game/rules.js` | Pure game logic (setup, play, change, draw). No UI code, so a server can reuse it later. |
 | `src/game/bot.js` | Simple bot: plays the closest fitting card; else draws; else changes. |
 | `src/game/rules.test.js` | Tests (incl. 200 full bot games). |
-| `src/App.jsx` | React UI. |
+| `src/App.jsx` | React UI (menu, HUD, clicks). |
+| `src/three/Scene3D.js` | First-person three.js scene: table, people, cards, particles. |
+| `src/three/cardTexture.js` | Draws all 104 unique card faces. |
 
 ## Changelog
 
+- 0.4.0: First-person real 3D (three.js): you sit at the table, bots sit around it. Calmer hover, wider card spacing, hand wraps to extra rows, unplayable cards stay visible and show a reason when clicked. Ornate unique card art (shine sweep on rare cards), particles (motes, landing bursts, trails, confetti). Fixed clipped direction text and wrong number shown mid-draw.
 - 0.3.0: Favicon, 3D seated opponents, card design that gets bolder the further from 52/53 (tiers 0-4).
 - 0.2.0: 3D table, fanned hand, animated play/draw/change.
 - 0.1.1: GitHub Pages deploy via Actions (.github/workflows/deploy.yml).
