@@ -218,4 +218,120 @@ function matrix() {
   } };
 }
 
-export const THEME_PROPS = { deepsea: deepSea, cave: crystalCave, forest: spiritForest, moon: moonlight, clockwork, desert, sakura, synth: synthwave, royal, matrix };
+
+// ======================= distant grand vistas for the ten extreme themes =======================
+const TAU = Math.PI * 2;
+const lit = (c, e = 0.5, extra = {}) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: e, roughness: 0.7, flatShading: true, ...extra });
+function ringOf(group, n, r0, r1, fn, arc = TAU, a0 = 0) {
+  const out = [];
+  for (let i = 0; i < n; i++) { const a = a0 + (i / n) * arc + rnd(-0.05, 0.05), r = rnd(r0, r1), m = fn(i, a, r); m.position.set(Math.cos(a) * r, m.position.y, Math.sin(a) * r); m.userData.d = rnd(0, 0.25); group.add(m); out.push(m); }
+  return out;
+}
+function vistaShell(group, parts, rise = 14) {
+  // all parts rise from below the horizon; update(k,out) lifts them
+  parts.forEach((m) => { m.userData.y0 = m.position.y; });
+  return (k, out) => { for (const m of parts) { const g = sm(0.0 + m.userData.d * 0.5, 0.45 + m.userData.d * 0.5, k) * out; m.position.y = m.userData.y0 - (1 - g) * rise; } };
+}
+function peaks(group, { n = 30, h = [10, 24], w = [4, 9], col = 0xbfe6ff, cap = 0xffffff, e = 0.45, sides = 5, r0 = 34, r1 = 42 }) {
+  return ringOf(group, n, r0, r1, () => {
+    const hh = rnd(h[0], h[1]), ww = rnd(w[0], w[1]), g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.ConeGeometry(ww, hh, sides), lit(col, e)); body.position.y = hh / 2; g.add(body);
+    const top = new THREE.Mesh(new THREE.ConeGeometry(ww * 0.42, hh * 0.38, sides), lit(cap, e + 0.35)); top.position.y = hh * 0.81; g.add(top);
+    g.position.y = 0; g.rotation.y = rnd(0, 6); return g;
+  });
+}
+function discGlow(group, color, size, x, y, z, op = 0.8) { const d = glowSprite(color, size, op); d.position.set(x, y, z); group.add(d); return d; }
+function curtain(color, w, h, seg = 1) {
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uA: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'varying vec2 vUv; uniform vec3 uC; uniform float uT,uA; void main(){ float r = 0.55+0.45*sin(vUv.x*18.0+uT*0.9)*sin(vUv.x*7.0-uT*0.5); float f = smoothstep(0.0,0.25,vUv.y)*(1.0-vUv.y); gl_FragColor = vec4(uC*r*1.4, f*r*uA*0.85); }' }));
+}
+
+function vistaIce(variant) {
+  return () => {
+    const group = new THREE.Group();
+    const cfg = { 1: { col: 0x9fd8ff }, 2: { col: 0x8fa8ff }, 3: { col: 0x7a98c0, h: [16, 34] }, 4: { col: 0x7fe6ff }, 5: { col: 0xa8c0ff } }[variant];
+    let parts = [], extra = [];
+    if (variant === 4) {
+      // colossal glacier wall ring with arches
+      parts = ringOf(group, 16, 34, 40, (i) => { const g = new THREE.Group(), h = rnd(14, 26), w = rnd(9, 14); const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, rnd(5, 8)), lit(cfg.col, 0.5, { transparent: true, opacity: 0.9 })); b.position.y = h / 2; g.add(b); const t = new THREE.Mesh(new THREE.BoxGeometry(w * 1.05, 1.4, 6), lit(0xffffff, 0.9)); t.position.y = h; g.add(t); g.lookAt(0, 0, 0); return g; });
+    } else if (variant === 5) {
+      const moon = new THREE.Mesh(new THREE.IcosahedronGeometry(11, 1), lit(0xb8ccff, 0.7)); moon.position.set(-14, 22, -36); group.add(moon);
+      const shards = []; for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(rnd(0.8, 2.6)), lit(0xdbe8ff, 0.9)); const a = rnd(0, TAU), r = rnd(14, 18); m.userData = { a, r, y: rnd(-5, 5), sp: rnd(0.05, 0.2) }; moon.add(m); shards.push(m); }
+      extra.push((el, k, dt, out) => { moon.rotation.y += dt * 0.06; moon.scale.setScalar(sm(0, 0.4, k) * out + 0.001); shards.forEach((m) => { const u = m.userData; m.position.set(Math.cos(u.a + el * u.sp) * u.r, u.y, Math.sin(u.a + el * u.sp) * u.r); m.rotation.x += dt; m.rotation.y += dt * 0.7; }); });
+      parts = peaks(group, { n: 22, col: cfg.col, h: [8, 16] });
+    } else {
+      parts = peaks(group, { n: variant === 3 ? 20 : 30, col: cfg.col, h: cfg.h });
+    }
+    const lift = vistaShell(group, parts);
+    if (variant === 1 || variant === 4) { const g = discGlow(group, 0xcff0ff, 46, 8, 20, -38, 0.65); extra.push((el, k, dt, out) => { g.material.opacity = 0.65 * sm(0, 0.4, k) * out; }); }
+    if (variant === 2) { const cs = [0x66ffb0, 0x7a9bff, 0xd27aff].map((c, i) => { const m = curtain(c, 70, 34); m.position.set(-20 + i * 20, 24, -38 + i * 3); m.rotation.y = 0.15 * (i - 1); group.add(m); return m; }); extra.push((el, k, dt, out) => cs.forEach((m) => { m.material.uniforms.uT.value = el + m.position.x; m.material.uniforms.uA.value = sm(0, 0.35, k) * out; })); }
+    if (variant === 3) { const sw = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(10 + i * 5, 2.4, 6, 40), new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = Math.PI / 2; m.position.y = 6 + i * 6; group.add(m); sw.push(m); } extra.push((el, k, dt, out) => sw.forEach((m, i) => { m.rotation.z += dt * (0.6 - i * 0.12); m.scale.setScalar(2.7 + i * 0.1); m.material.opacity = 0.16 * sm(0, 0.3, k) * out; })); }
+    return { group, update(el, k, dt, out) { lift(k, out); extra.forEach((f) => f(el, k, dt, out)); } };
+  };
+}
+
+function vistaGold() {
+  const group = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, emissive: 0xb07a10, emissiveIntensity: 0.9, metalness: 0.9, roughness: 0.3, flatShading: true });
+  const parts = ringOf(group, 14, 32, 42, (i) => { const g = new THREE.Group(), h = rnd(14, 28); const m = new THREE.Mesh(new THREE.ConeGeometry(h * 0.8, h, 4), gold); m.position.y = h / 2; m.rotation.y = Math.PI / 4; g.add(m); return g; });
+  const cols = ringOf(group, 10, 26, 30, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 20, 12), gold); m.position.y = 10; return m; });
+  const lift = vistaShell(group, parts.concat(cols));
+  const sun = discGlow(group, 0xffe08a, 60, 0, 22, -38, 0.8), sun2 = discGlow(group, 0xffffff, 18, 0, 22, -37, 0.8);
+  return { group, update(el, k, dt, out) { lift(k, out); const a = sm(0, 0.4, k) * out; sun.material.opacity = 0.8 * a; sun2.material.opacity = 0.8 * a; sun.scale.setScalar(60 + Math.sin(el * 2) * 2); } };
+}
+
+function vistaStorm() {
+  const group = new THREE.Group(), puffs = [];
+  const mat = new THREE.MeshStandardMaterial({ color: 0x4a5270, emissive: 0x20243c, emissiveIntensity: 0.6, roughness: 1, flatShading: true });
+  for (let i = 0; i < 70; i++) { const a = rnd(0, TAU), r = rnd(30, 42), s = rnd(5, 11), m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), mat); m.position.set(Math.cos(a) * r, rnd(14, 30), Math.sin(a) * r); m.scale.y = 0.55; m.userData = { y0: m.position.y, d: rnd(0, 0.3) }; group.add(m); puffs.push(m); }
+  const bolts = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3, r = 36; const pts = [new THREE.Vector3(0, 28, 0)]; for (let j = 1; j < 8; j++) pts.push(new THREE.Vector3(rnd(-2, 2), 28 - j * 3.6, rnd(-2, 2))); const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0 })); l.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); l.scale.setScalar(1.6); group.add(l); bolts.push(l); }
+  const light = new THREE.PointLight(0x8aa0ff, 0, 80); light.position.set(0, 22, -20); group.add(light);
+  return { group, update(el, k, dt, out) {
+    for (const m of puffs) { const g = sm(m.userData.d, 0.4 + m.userData.d, k) * out; m.scale.setScalar(Math.max(0.001, g)); m.scale.y *= 0.55; m.rotation.y += dt * 0.05; }
+    const fl = Math.sin(el * 13) > 0.8 || Math.sin(el * 5.3) > 0.93; bolts.forEach((b, i) => { b.material.opacity = fl && (Math.floor(el * 7) + i) % 3 === 0 ? 0.95 * out : 0; }); light.intensity = fl ? 1800 * out : 0; } };
+}
+
+function vistaSpace() {
+  const group = new THREE.Group();
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(14, 32, 20), lit(0xb86a3a, 0.5)); planet.position.set(-10, 20, -38); group.add(planet);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(18, 28, 64), new THREE.MeshBasicMaterial({ color: 0xe8b890, side: THREE.DoubleSide, transparent: true, opacity: 0.55, depthWrite: false })); ring.rotation.x = 1.2; ring.rotation.y = 0.3; planet.add(ring);
+  const rocks = []; for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(0.8, 2.4), 0), lit(0x8a4a3a, 0.7)); m.userData = { a: rnd(0, TAU), r: rnd(30, 44), y: rnd(8, 30), sp: rnd(0.02, 0.08) }; group.add(m); rocks.push(m); }
+  const streaks = []; for (let i = 0; i < 8; i++) { const s = glowSprite(0xffa060, 5, 0.9); s.userData = { x: rnd(-40, 40), y: rnd(15, 38), z: -36, v: rnd(14, 26), ph: rnd(0, 6) }; group.add(s); streaks.push(s); }
+  return { group, update(el, k, dt, out, cam) {
+    const a = sm(0, 0.4, k) * out; planet.scale.setScalar(Math.max(0.001, a)); planet.rotation.y += dt * 0.05;
+    rocks.forEach((m) => { const u = m.userData; m.position.set(Math.cos(u.a + el * u.sp) * u.r, u.y, Math.sin(u.a + el * u.sp) * u.r); m.rotation.x += dt * 0.3; m.scale.setScalar(Math.max(0.001, a)); });
+    streaks.forEach((s) => { const u = s.userData, t = (el * u.v * 0.05 + u.ph) % 1; s.position.set(u.x + t * 30, u.y - t * 22, u.z); s.quaternion.copy(cam.quaternion); s.material.opacity = 0.9 * a * (1 - t); });
+  } };
+}
+
+function vistaVolcano() {
+  const group = new THREE.Group();
+  const rock = new THREE.MeshStandardMaterial({ color: 0x2a1410, emissive: 0x3a0e04, emissiveIntensity: 0.7, roughness: 1, flatShading: true });
+  const range = ringOf(group, 22, 34, 44, () => { const h = rnd(10, 22), g = new THREE.Group(), m = new THREE.Mesh(new THREE.ConeGeometry(rnd(6, 10), h, 6), rock); m.position.y = h / 2; g.add(m); return g; });
+  const big = new THREE.Group(); const body = new THREE.Mesh(new THREE.ConeGeometry(18, 24, 12, 1, true), rock); body.position.y = 12; big.add(body);
+  const lava = new THREE.Mesh(new THREE.CircleGeometry(4.2, 24), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); lava.rotation.x = -Math.PI / 2; lava.position.y = 24.1; big.add(lava);
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + rnd(-0.2, 0.2), s = new THREE.Mesh(new THREE.BoxGeometry(0.9, 22, 0.6), new THREE.MeshBasicMaterial({ color: 0xff6a1a })); s.position.set(Math.cos(a) * 9.6, 12.5, Math.sin(a) * 9.6); s.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); big.add(s); }
+  big.position.set(6, 0, -38); group.add(big);
+  const col = glowSprite(0xff7a2a, 40, 0.8); col.position.set(6, 34, -37); group.add(col);
+  const bombs = []; for (let i = 0; i < 18; i++) { const b = glowSprite(0xffb050, 2.4, 1); b.userData = { v: rnd(10, 18), a: rnd(-0.6, 0.6), ph: rnd(0, 1) }; group.add(b); bombs.push(b); }
+  const lift = vistaShell(group, range);
+  return { group, update(el, k, dt, out, cam) { lift(k, out); const a = sm(0, 0.4, k) * out; big.scale.setScalar(Math.max(0.001, a)); col.material.opacity = 0.8 * a * (0.8 + 0.2 * Math.sin(el * 5));
+    bombs.forEach((b) => { const u = b.userData, t = (el * 0.45 + u.ph) % 1; b.position.set(6 + u.a * t * 40, 25 + u.v * t - 22 * t * t * 1.2, -37 + u.a * 6); b.material.opacity = a * (1 - t * 0.5); b.quaternion.copy(cam.quaternion); }); } };
+}
+
+function vistaStar() {
+  const group = new THREE.Group();
+  const star = new THREE.Mesh(new THREE.SphereGeometry(9, 32, 20), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); star.position.set(0, 24, -40); group.add(star);
+  const halos = [[0xffa040, 90, 0.7], [0xff6a30, 150, 0.4], [0xffffff, 34, 0.9]].map(([c, s, o]) => { const h = glowSprite(c, s, o); h.position.copy(star.position); h.position.z += 1; group.add(h); h.userData.o = o; return h; });
+  const disc = new THREE.Mesh(new THREE.RingGeometry(13, 26, 80), new THREE.MeshBasicMaterial({ color: 0xff9a50, side: THREE.DoubleSide, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })); disc.position.copy(star.position); disc.rotation.x = 1.25; group.add(disc);
+  const neb = []; for (let i = 0; i < 14; i++) { const n = glowSprite([0xff5a3a, 0xff9a40, 0xc03a6a][i % 3], rnd(30, 60), 0.28); const a = rnd(0, TAU); n.position.set(Math.cos(a) * 42, rnd(4, 34), Math.sin(a) * 42); n.userData.o = n.material.opacity; group.add(n); neb.push(n); }
+  return { group, update(el, k, dt, out, cam) { const a = sm(0, 0.35, k) * out, boom = 1 + 2.4 * sm(0.78, 1, k);
+    star.scale.setScalar(Math.max(0.001, a * (1 + 0.04 * Math.sin(el * 9)) * boom)); halos.forEach((h) => { h.material.opacity = h.userData.o * a; h.scale.setScalar(h.userData.s0 ??= h.scale.x); h.scale.multiplyScalar(boom); h.quaternion.copy(cam.quaternion); });
+    disc.rotation.z += dt * 0.25; disc.scale.setScalar(boom); disc.material.opacity = 0.45 * a; neb.forEach((n) => { n.material.opacity = n.userData.o * a; n.quaternion.copy(cam.quaternion); }); } };
+}
+
+export const THEME_PROPS = { deepsea: deepSea, cave: crystalCave, forest: spiritForest, moon: moonlight, clockwork, desert, sakura, synth: synthwave, royal, matrix,
+  vista1: vistaIce(1), vista2: vistaIce(2), vista3: vistaIce(3), vista4: vistaIce(4), vista5: vistaIce(5),
+  vista100: vistaGold, vista101: vistaStorm, vista102: vistaSpace, vista103: vistaVolcano, vista104: vistaStar };
