@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeCardCanvas } from './cardTexture.js';
 import { cardMeta } from '../game/cardStyle.js';
+import { PFX, hasTheme } from './cardThemes.js';
 
 export const CW = 0.34, CH = 0.476;
 const RAD = (CW * 22) / 256; // matches the 22px corner radius of the texture
@@ -76,6 +77,49 @@ export function makeCard(n) {
   return mesh;
 }
 
+// ---- particles floating on the card face (themed cards: their own style; other tier 3+ cards: a golden shimmer) ----
+export const pfxUniforms = { uTime: { value: 0 }, uPx: { value: 700 } };
+const PFX_VS = `
+attribute vec4 aSeed; uniform float uTime, uPx, uSize, uWob; uniform vec2 uVel, uCard; varying float vA;
+void main(){
+  vec2 p = aSeed.xy + uVel * uTime * (0.5 + aSeed.z);
+  p = fract(p);
+  p.x += sin(uTime * 1.3 + aSeed.z * 6.28) * uWob;
+  vec3 local = vec3((p - 0.5) * uCard * 0.9, 0.003);
+  vec4 mv = modelViewMatrix * vec4(local, 1.0);
+  float life = fract(aSeed.w + uTime * 0.25);
+  vA = sin(3.14159 * life);
+  gl_PointSize = uSize * 1.7 * (0.6 + aSeed.w * 0.8) * uPx / max(0.2, -mv.z);
+  gl_Position = projectionMatrix * mv;
+}`;
+const PFX_FS = `uniform vec3 uCol; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard; float a = smoothstep(0.5, 0.0, r); gl_FragColor = vec4(uCol * (0.6 + a), a * vA); }`;
+const pfxSeed = (() => { const n = 30, a = new Float32Array(n * 4); let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < n * 4; i++) a[i] = r(); return a; })();
+function pfxConfig(n) {
+  if (hasTheme(n)) return PFX[n];
+  const m = cardMeta(n);
+  if (m.tier < 3) return null;
+  const c = new THREE.Color().setHSL(((m.hue % 360) + 360) % 360 / 360, 1, 0.7);
+  return { col: [c.r, c.g, c.b], vel: [0, 0.05], size: 0.009, n: 10 + m.tier * 2, wob: 0.03 };
+}
+function updateParticles(mesh) {
+  const u = mesh.userData, cfg = u.n ? pfxConfig(u.n) : null;
+  if (!cfg) { if (u.pfx) { mesh.remove(u.pfx); u.pfx.geometry.dispose(); u.pfx.material.dispose(); u.pfx = null; } return; }
+  if (!u.pfx) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(30 * 3), 3));
+    g.setAttribute('aSeed', new THREE.BufferAttribute(pfxSeed, 4));
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: PFX_VS, fragmentShader: PFX_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: pfxUniforms.uTime, uPx: pfxUniforms.uPx, uSize: { value: 0.01 }, uWob: { value: 0.03 }, uVel: { value: new THREE.Vector2() }, uCard: { value: new THREE.Vector2(CW, CH) }, uCol: { value: new THREE.Color() } },
+    });
+    u.pfx = new THREE.Points(g, mat); u.pfx.frustumCulled = false; mesh.add(u.pfx);
+  }
+  const m = u.pfx.material.uniforms;
+  m.uSize.value = cfg.size; m.uWob.value = cfg.wob; m.uVel.value.set(cfg.vel[0], cfg.vel[1]); m.uCol.value.setRGB(...cfg.col);
+  u.pfx.geometry.setDrawRange(0, Math.min(30, cfg.n));
+  u.pfx.position.z = T / 2 + 0.002;
+}
+
 // Shine for tier 3+, glowing halo for tier 4+.
 export function updateExtras(mesh) {
   const u = mesh.userData;
@@ -97,6 +141,7 @@ export function updateExtras(mesh) {
     u.halo.material.color.setHSL(u.haloHue, 1, 0.4);
     u.haloBase = meta.tier === 5 ? 1.0 : 0.6;
   } else if (u.halo) { mesh.remove(u.halo); u.halo = null; }
+  updateParticles(mesh);
   applyOrder(mesh);
 }
 
@@ -118,11 +163,12 @@ function applyOrder(mesh) {
   const u = mesh.userData;
   const on = !!u.onTop;
   const R = on ? 100 + (u.order || 0) * 1.0 : 0;
-  for (const m of [u.front, u.back, u.edge, u.sheen?.material, u.halo?.material]) if (m) m.depthTest = !on;
+  for (const m of [u.front, u.back, u.edge, u.sheen?.material, u.halo?.material, u.pfx?.material]) if (m) m.depthTest = !on;
   mesh.renderOrder = R;
   u.backMesh.renderOrder = R + 0.1;
   u.frontMesh.renderOrder = R + 0.2;
   if (u.sheen) u.sheen.renderOrder = R + 0.3;
+  if (u.pfx) u.pfx.renderOrder = R + 0.4;
   if (u.halo) u.halo.renderOrder = R - 0.5;
 }
 
@@ -138,5 +184,6 @@ export function applyVisibility(mesh) {
   u.backMesh.visible = back;
   u.edge.visible = moving || !!u.onTop;
   if (u.sheen) u.sheen.visible = front;
+  if (u.pfx) u.pfx.visible = front;
   if (u.halo) u.halo.visible = front;
 }
