@@ -42,43 +42,55 @@ const ART = {
     snowflake(c, W / 2, H / 2, 112, 'rgba(230,248,255,.55)', 5);
     for (let i = 0; i < 9; i++) crystal(c, 20 + i * 27, H + 6, 14 + R() * 8, 40 + R() * 60, (R() - 0.5) * 0.4, 'rgba(255,255,255,.9)', 'rgba(120,200,255,.8)');
   },
-  2(c, R) { // DEEP FREEZE: aurora over ice
-    c.fillStyle = grad(c, [[0, '#02061a'], [1, '#0b2a4a']]); c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + R() * 0.7})`; c.fillRect(R() * W, R() * H * 0.6, 1.5, 1.5); }
-    for (const [y0, a, b] of [[90, '#2dffb0', '#00b4ff'], [150, '#b06bff', '#2dffb0'], [215, '#00e0ff', '#6a5cff']]) {
-      c.save(); c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.75;
-      c.fillStyle = grad(c, [[0, 'transparent'], [0.5, a], [1, 'transparent']], 0, y0 - 50, 0, y0 + 50);
-      c.beginPath(); c.moveTo(0, y0);
-      for (let x = 0; x <= W; x += 8) c.lineTo(x, y0 + Math.sin(x * 0.04 + y0) * 26);
-      for (let x = W; x >= 0; x -= 8) c.lineTo(x, y0 + 60 + Math.sin(x * 0.05 + y0) * 18);
-      c.closePath(); c.fill(); c.restore(); void b;
-    }
-    c.fillStyle = grad(c, [[0, '#cfeaff'], [1, '#ffffff']], 0, H - 60, 0, H); c.beginPath(); c.moveTo(0, H);
-    for (let x = 0; x <= W; x += 16) c.lineTo(x, H - 30 - R() * 26); c.lineTo(W, H); c.fill();
+  2(c, R) { // EVENT HORIZON: black hole with a glowing accretion disc
+    c.fillStyle = grad(c, [[0, '#05010e'], [0.5, '#170630'], [1, '#05010e']]); c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 120; i++) { c.fillStyle = `rgba(${200 + R() * 55 | 0},${180 + R() * 75 | 0},255,${0.2 + R() * 0.8})`; c.fillRect(R() * W, R() * H, R() < 0.1 ? 2 : 1, R() < 0.1 ? 2 : 1); }
+    const cx = W / 2, cy = H * 0.46;
+    c.save(); c.translate(cx, cy); c.rotate(-0.18);
+    // back half of the disc (lensed above the hole)
+    for (let i = 0; i < 26; i++) { const r = 60 + i * 2.6; c.strokeStyle = `hsla(${280 - i * 4},100%,${78 - i * 1.6}%,${0.5 - i * 0.015})`; c.lineWidth = 2.4; c.beginPath(); c.ellipse(0, 0, r * 1.25, r * 0.55, 0, Math.PI, Math.PI * 2); c.stroke(); }
+    c.restore();
+    const g = c.createRadialGradient(cx, cy, 30, cx, cy, 70); g.addColorStop(0, 'rgba(255,230,255,0)'); g.addColorStop(0.55, 'rgba(255,230,255,.95)'); g.addColorStop(0.7, 'rgba(190,120,255,.6)'); g.addColorStop(1, 'rgba(120,40,255,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, 70, 0, 6.3); c.fill();
+    c.fillStyle = '#000'; c.beginPath(); c.arc(cx, cy, 40, 0, 6.3); c.fill();
+    c.save(); c.translate(cx, cy); c.rotate(-0.18);
+    for (let i = 0; i < 26; i++) { const r = 60 + i * 2.6; c.strokeStyle = `hsla(${300 - i * 5},100%,${82 - i * 1.6}%,${0.75 - i * 0.022})`; c.lineWidth = 2.6; c.beginPath(); c.ellipse(0, 0, r * 1.25, r * 0.22, 0, 0, Math.PI); c.stroke(); }
+    c.restore();
   },
-  3(c, R) { // BLIZZARD: howling white-out
-    c.fillStyle = grad(c, [[0, '#5b6c80'], [1, '#d7e2ee']], 0, 0, W, H); c.fillRect(0, 0, W, H);
-    c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineCap = 'round';
-    for (let i = 0; i < 70; i++) { const x = R() * W * 1.3, y = R() * H, l = 20 + R() * 50; c.lineWidth = 1 + R() * 2.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x - l, y + l * 0.35); c.stroke(); }
-    for (let i = 0; i < 18; i++) snowflake(c, R() * W, R() * H, 6 + R() * 12, 'rgba(255,255,255,.9)', 1.6);
+  3(c, R) { // PHANTOM: misty graveyard with drifting ghosts
+    c.fillStyle = grad(c, [[0, '#0a1c22'], [0.6, '#24474c'], [1, '#6a8c88']]); c.fillRect(0, 0, W, H);
+    const mg = c.createRadialGradient(W * 0.72, H * 0.2, 5, W * 0.72, H * 0.2, 60); mg.addColorStop(0, '#f4fffb'); mg.addColorStop(0.45, '#cfeee6'); mg.addColorStop(1, 'rgba(200,240,230,0)'); c.fillStyle = mg; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 5; i++) { c.fillStyle = `rgba(210,240,235,${0.08 + R() * 0.08})`; c.beginPath(); c.ellipse(R() * W, H * (0.5 + R() * 0.4), 120, 18, 0, 0, 6.3); c.fill(); }
+    c.fillStyle = '#071216';
+    for (let i = 0; i < 6; i++) { const x = 14 + i * 44 + R() * 10, h = 30 + R() * 26, w = 22 + R() * 8; c.beginPath(); c.moveTo(x, H); c.lineTo(x, H - h); c.arc(x + w / 2, H - h, w / 2, Math.PI, 0); c.lineTo(x + w, H); c.fill(); }
+    c.fillRect(0, H - 18, W, 18); for (let x = 4; x < W; x += 12) { c.fillRect(x, H - 64, 3, 50); c.beginPath(); c.moveTo(x - 2, H - 64); c.lineTo(x + 1.5, H - 72); c.lineTo(x + 5, H - 64); c.fill(); } c.fillRect(0, H - 56, W, 3);
+    const ghost = (x, y, s, a) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = 'rgba(235,255,250,.82)'; c.shadowColor = '#8affe8'; c.shadowBlur = 18; c.beginPath(); c.arc(0, 0, s, Math.PI, 0); c.lineTo(s, s * 1.6); for (let k = 0; k <= 6; k++) c.lineTo(s - (k / 6) * s * 2, s * 1.6 + (k % 2 ? -s * 0.3 : 0)); c.closePath(); c.fill(); c.shadowBlur = 0; c.fillStyle = '#0a1a24'; c.beginPath(); c.ellipse(-s * 0.35, -s * 0.1, s * 0.16, s * 0.26, 0, 0, 6.3); c.ellipse(s * 0.35, -s * 0.1, s * 0.16, s * 0.26, 0, 0, 6.3); c.fill(); c.beginPath(); c.ellipse(0, s * 0.45, s * 0.14, s * 0.22, 0, 0, 6.3); c.fill(); c.restore(); };
+    ghost(W * 0.32, H * 0.42, 34, -0.15); ghost(W * 0.7, H * 0.56, 22, 0.2); ghost(W * 0.18, H * 0.68, 15, 0.1);
   },
-  4(c, R) { // GLACIER: faceted ice wall
-    c.fillStyle = grad(c, [[0, '#0a4a6e'], [1, '#6fe0ff']]); c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 14; i++) {
-      const x = R() * W, y = H * (0.3 + R() * 0.7), s = 40 + R() * 70;
-      c.fillStyle = `rgba(${150 + R() * 100 | 0},${220 + R() * 35 | 0},255,${0.25 + R() * 0.35})`;
-      c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * 0.6, y + s * 0.3); c.lineTo(x - s * 0.5, y + s * 0.5); c.closePath(); c.fill();
-      c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5; c.stroke();
-    }
-    for (let i = 0; i < 6; i++) crystal(c, 30 + i * 40, H + 4, 20, 90 + R() * 70, (R() - 0.5) * 0.3, 'rgba(230,250,255,.95)', 'rgba(60,190,240,.9)');
+  4(c, R) { // BLOOD MOON: crimson night, dead trees, bats
+    c.fillStyle = grad(c, [[0, '#1a0206'], [0.55, '#6a0a12'], [1, '#2a0408']]); c.fillRect(0, 0, W, H);
+    const mx = W / 2, my = H * 0.36, mr = 72;
+    const halo = c.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 2); halo.addColorStop(0, 'rgba(255,60,40,.55)'); halo.addColorStop(1, 'rgba(255,60,40,0)'); c.fillStyle = halo; c.fillRect(0, 0, W, H);
+    const mg = c.createRadialGradient(mx - 20, my - 20, 8, mx, my, mr); mg.addColorStop(0, '#ff9a7a'); mg.addColorStop(0.6, '#d0281a'); mg.addColorStop(1, '#6a0608'); c.fillStyle = mg; c.beginPath(); c.arc(mx, my, mr, 0, 6.3); c.fill();
+    for (let i = 0; i < 12; i++) { const a = R() * 6.3, d = R() * mr * 0.8; c.fillStyle = `rgba(90,0,0,${0.2 + R() * 0.25})`; c.beginPath(); c.arc(mx + Math.cos(a) * d, my + Math.sin(a) * d, 4 + R() * 12, 0, 6.3); c.fill(); }
+    c.strokeStyle = '#0a0103'; c.fillStyle = '#0a0103'; c.lineCap = 'round';
+    const br = (x, y, a, l, w, d) => { const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); if (d > 0) { br(x2, y2, a - 0.35 - R() * 0.4, l * 0.72, w * 0.65, d - 1); br(x2, y2, a + 0.3 + R() * 0.4, l * 0.7, w * 0.65, d - 1); } };
+    br(30, H, -Math.PI / 2 + 0.1, 70, 9, 5); br(W - 30, H, -Math.PI / 2 - 0.12, 80, 10, 5);
+    c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 10) c.lineTo(x, H - 22 - Math.sin(x * 0.05) * 8); c.lineTo(W, H); c.fill();
+    const bat = (x, y, s) => { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - s * 0.5, y - s * 0.6, x - s * 1.4, y - s * 0.2); c.quadraticCurveTo(x - s * 1.0, y, x - s * 0.9, y + s * 0.3); c.quadraticCurveTo(x - s * 0.5, y + s * 0.05, x, y + s * 0.35); c.quadraticCurveTo(x + s * 0.5, y + s * 0.05, x + s * 0.9, y + s * 0.3); c.quadraticCurveTo(x + s, y, x + s * 1.4, y - s * 0.2); c.quadraticCurveTo(x + s * 0.5, y - s * 0.6, x, y); c.fill(); };
+    for (let i = 0; i < 7; i++) bat(30 + R() * (W - 60), 30 + R() * H * 0.5, 7 + R() * 9);
   },
-  5(c, R) { // FROSTBITE: shattered ice
-    c.fillStyle = grad(c, [[0, '#1b1650'], [1, '#6a8cff']], 0, 0, W, H); c.fillRect(0, 0, W, H);
-    c.strokeStyle = 'rgba(235,245,255,.85)'; c.lineCap = 'round'; c.shadowColor = '#bcd4ff'; c.shadowBlur = 8;
-    const crack = (x, y, a, l, w, d) => { if (d <= 0) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); crack(x2, y2, a + (R() - 0.5), l * 0.78, w * 0.8, d - 1); if (R() < 0.6) crack(x2, y2, a + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.5), l * 0.6, w * 0.6, d - 1); };
-    for (let i = 0; i < 12; i++) crack(W / 2, H / 2, (i / 12) * 6.28 + R() * 0.3, 40 + R() * 20, 3, 4);
-    c.shadowBlur = 0;
-    for (let i = 0; i < 16; i++) { const x = R() * W, y = R() * H, s = 8 + R() * 22, a = R() * 6.28; c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = `rgba(200,225,255,${0.35 + R() * 0.5})`; c.beginPath(); c.moveTo(0, -s); c.lineTo(s * 0.35, 0); c.lineTo(0, s * 0.7); c.lineTo(-s * 0.35, 0); c.closePath(); c.fill(); c.restore(); }
+  5(c, R) { // TOXIC: glowing hazard sign over bubbling ooze
+    c.fillStyle = grad(c, [[0, '#0c1404'], [0.6, '#1e3008'], [1, '#3a5a0a']]); c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 6; i++) { const x = 20 + R() * (W - 40), l = 30 + R() * 70; c.fillStyle = 'rgba(150,255,40,.75)'; c.beginPath(); c.moveTo(x - 6, 0); c.lineTo(x + 6, 0); c.lineTo(x + 3, l); c.arc(x, l, 4, 0, Math.PI); c.closePath(); c.fill(); }
+    const cx = W / 2, cy = H * 0.44;
+    const gl = c.createRadialGradient(cx, cy, 10, cx, cy, 110); gl.addColorStop(0, 'rgba(190,255,60,.55)'); gl.addColorStop(1, 'rgba(190,255,60,0)'); c.fillStyle = gl; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#c8ff3a'; c.shadowColor = '#a8ff3a'; c.shadowBlur = 20;
+    for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i * Math.PI * 2) / 3; c.beginPath(); c.moveTo(cx + Math.cos(a - 0.5) * 22, cy + Math.sin(a - 0.5) * 22); c.arc(cx, cy, 70, a - 0.5, a + 0.5); c.arc(cx, cy, 22, a + 0.5, a - 0.5, true); c.fill(); }
+    c.beginPath(); c.arc(cx, cy, 14, 0, 6.3); c.fill(); c.shadowBlur = 0;
+    c.strokeStyle = '#c8ff3a'; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, 84, 0, 6.3); c.stroke();
+    c.fillStyle = grad(c, [[0, '#9aff2a'], [1, '#3a8a0a']], 0, H - 70, 0, H); c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 8) c.lineTo(x, H - 52 - Math.sin(x * 0.07) * 7 - Math.sin(x * 0.19) * 4); c.lineTo(W, H); c.fill();
+    for (let i = 0; i < 16; i++) { const x = R() * W, y = H - 30 - R() * 80, r = 3 + R() * 9; c.strokeStyle = 'rgba(210,255,120,.85)'; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.stroke(); c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(x - r * 0.4, y - r * 0.5, 2, 2); }
   },
   100(c, R) { // GOLD RUSH: coins and rays
     c.fillStyle = grad(c, [[0, '#7a4a00'], [0.5, '#e8a800'], [1, '#fff0a0']]); c.fillRect(0, 0, W, H);
@@ -236,15 +248,10 @@ Object.assign(ART, {
 
 const EXTRA = {
   1(c, R) { glow(c, W / 2, H * 0.42, 130, 'rgba(190,235,255,1)', 0.55); for (let i = 0; i < 26; i++) glow(c, R() * W, R() * H, 4 + R() * 9, 'rgba(255,255,255,1)', 0.7); stars(c, R, 60, H, '220,245,255'); },
-  2(c, R) { glow(c, W / 2, H * 0.28, 120, 'rgba(60,255,190,1)', 0.35); stars(c, R, 40, H * 0.5);
-    c.fillStyle = '#04101e'; c.beginPath(); c.moveTo(0, H - 86); for (let x = 0; x <= W; x += 12) c.lineTo(x, H - 96 - Math.abs(Math.sin(x * 0.045 + 1)) * 54); c.lineTo(W, H - 86); c.fill(); },
-  3(c, R) { glow(c, W * 0.2, H * 0.2, 150, 'rgba(255,255,255,1)', 0.5); for (let i = 0; i < 9; i++) glow(c, R() * W, R() * H, 16 + R() * 26, 'rgba(255,255,255,1)', 0.35);
-    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 6; c.lineCap = 'round'; for (let i = 0; i < 5; i++) { c.beginPath(); const y = 40 + i * 62; c.moveTo(-10, y); c.bezierCurveTo(W * 0.3, y - 40, W * 0.6, y + 50, W + 10, y - 20); c.stroke(); } },
-  4(c, R) { glow(c, W * 0.7, H * 0.18, 140, 'rgba(210,250,255,1)', 0.6);
-    c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(200,245,255,.12)'; c.beginPath(); c.moveTo(W * 0.65 + i * 10, 0); c.lineTo(W * 0.65 + i * 10 + 40, 0); c.lineTo(W * 0.1 + i * 50, H); c.lineTo(-30 + i * 50, H); c.fill(); } c.restore(); },
-  5(c, R) { glow(c, W / 2, H / 2, 100, 'rgba(170,200,255,1)', 0.7);
-    for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]]) { const g = c.createRadialGradient(x, y, 0, x, y, 120); g.addColorStop(0, 'rgba(235,245,255,.95)'); g.addColorStop(1, 'rgba(235,245,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-    stars(c, R, 30, H, '200,225,255'); },
+  2(c, R) { glow(c, W / 2, H * 0.46, 120, 'rgba(170,90,255,1)', 0.35); for (let i = 0; i < 14; i++) glow(c, R() * W, R() * H, 2 + R() * 5, 'rgba(230,200,255,1)', 0.8); },
+  3(c, R) { glow(c, W * 0.32, H * 0.42, 90, 'rgba(140,255,230,1)', 0.3); for (let i = 0; i < 12; i++) glow(c, R() * W, H * 0.4 + R() * H * 0.5, 3 + R() * 5, 'rgba(170,255,235,1)', 0.7); },
+  4(c, R) { glow(c, W / 2, H * 0.36, 140, 'rgba(255,40,30,1)', 0.3); },
+  5(c, R) { glow(c, W / 2, H * 0.44, 120, 'rgba(170,255,50,1)', 0.25); },
   100(c, R) { glow(c, W / 2, H * 0.42, 140, 'rgba(255,240,150,1)', 0.8); for (let i = 0; i < 30; i++) { const x = R() * W, y = R() * H; glow(c, x, y, 5 + R() * 8, 'rgba(255,250,200,1)', 0.8); } },
   101(c, R) { glow(c, 140, H * 0.4, 130, 'rgba(150,170,255,1)', 0.6); glow(c, 150, 70, 60, 'rgba(255,255,255,1)', 0.7); stars(c, R, 25, H * 0.5, '200,210,255'); },
   102(c, R) { glow(c, W * 0.5, H * 0.95, 160, 'rgba(255,120,30,1)', 0.7); for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(255,${160 + R() * 90 | 0},60,${R()})`; c.fillRect(R() * W, R() * H, 1.5, 1.5); } stars(c, R, 25, H * 0.5, '255,220,200'); },
@@ -289,10 +296,10 @@ export function drawTheme(c, n) {
 // Floating particles shown on the card face: color, velocity (card heights per second), size (world units), count, wobble.
 export const PFX = {
   1: { col: [0.9, 0.97, 1], vel: [0.02, -0.09], size: 0.012, n: 22, wob: 0.03 },
-  2: { col: [0.3, 1, 0.7], vel: [0, 0.07], size: 0.011, n: 20, wob: 0.04 },
-  3: { col: [1, 1, 1], vel: [-0.16, -0.2], size: 0.011, n: 30, wob: 0.01 },
-  4: { col: [0.6, 0.95, 1], vel: [0, 0.05], size: 0.011, n: 20, wob: 0.02 },
-  5: { col: [0.85, 0.92, 1], vel: [0.01, -0.07], size: 0.01, n: 22, wob: 0.03 },
+  2: { col: [0.8, 0.55, 1], vel: [0, 0.04], size: 0.011, n: 24, wob: 0.06 },
+  3: { col: [0.75, 1, 0.95], vel: [0.02, 0.06], size: 0.012, n: 22, wob: 0.07 },
+  4: { col: [1, 0.25, 0.2], vel: [0.01, -0.05], size: 0.011, n: 22, wob: 0.03 },
+  5: { col: [0.65, 1, 0.25], vel: [0, 0.1], size: 0.012, n: 24, wob: 0.04 },
   6: { col: [0.6, 0.95, 1], vel: [0, 0.14], size: 0.014, n: 22, wob: 0.05 },
   7: { col: [0.85, 0.7, 1], vel: [0, 0.04], size: 0.011, n: 24, wob: 0.03 },
   8: { col: [0.85, 1, 0.45], vel: [0.01, 0.02], size: 0.012, n: 22, wob: 0.09 },
