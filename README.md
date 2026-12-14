@@ -28,10 +28,13 @@ npm run build   # production build to dist/
 | `src/three/cardMesh.js` | Rounded card mesh, shine and halo. |
 | `src/three/people.js` | 3D people (faces, arms, outfits). |
 | `src/three/fx.js` | Direction arrow and one-shot effects. |
-| `src/three/showcase.js` | Per-card cinematics for 1-5 and 100-104 (camera, effects, sky). |
+| `src/three/showcase.js` | Per-card cinematics for 1-5 and 100-104 (follow camera, landing camera, effects, sky). |
+| `src/three/pixelfx.js` | Pixel-art sprite particles (snow, embers, flames, coins, sparks, rain, ash, ice shards), generated at runtime. |
+| `src/three/props3d.js` | Procedural 3D props (ice clusters, frost glaze, aurora, storm clouds, lightning, meteor rocks, craters, sun, gold coins). |
 
 ## Changelog
 
+- 0.9.0: Cards 1-5 and 100-104 now have a follow camera that chases the flying card (chase / orbit / rider / low / top styles) and hands over smoothly to the landing cinematic. Backgrounds rebuilt with pixel-art sprite particles and procedural 3D props (ice crystals + frost glaze, aurora ribbons, storm clouds + lightning bolts, meteors with craters, pixel flame wall, supernova sun, gold coin shower). Cards near 52/53 (tiers 0-1) have no particles or effects at all.
 - 0.8.0: Performance (draw calls cut by more than half: merged people meshes, only visible card faces drawn, throttled shadows, capped pixel ratio, texture prewarm, auto quality drop on slow frames). Calm cards near 52/53 are now plain. Cards 1-5 and 100-104 each play a custom cinematic: own camera move, own effects, animated sky.
 - 0.7.0: Wide README banner; hand cards tilt toward the mouse when it is near; cards ~15% smaller with larger corner numbers.
 - 0.6.0: Rounded 3D cards, better 3D arrow (extruded, glowing, flowing chevrons), detailed people (faces, blinking, moods, jointed arms, outfits, accessories, shadows), tier 5 "mythic" cards (1, 2, 103, 104) and bigger glow/sparkle scaling toward the extremes. Playing a mythic card triggers a cinematic effect (spin, shockwaves, light pillar, fireworks, snow/embers, screen flash, title banner). Chat starts collapsed.
