@@ -164,6 +164,16 @@ export class CoinShower {
     this.cursor = 0;
     scene.add(this.mesh);
   }
+  burst(n) {
+    for (let k = 0; k < n; k++) {
+      const i = this.cursor; this.cursor = (this.cursor + 1) % this.n;
+      const a = rnd(0, 6.28), sp = rnd(1.5, 4.5);
+      this.p.set([0, 0.2, 0], i * 3); this.v.set([Math.cos(a) * sp, rnd(5, 9), Math.sin(a) * sp], i * 3);
+      this.r.set([rnd(0, 6), rnd(0, 6), rnd(0, 6)], i * 3); this.w.set([rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)], i * 3);
+      this.life[i] = 3.2;
+    }
+    this.mesh.visible = true;
+  }
   spawn() {
     const i = this.cursor; this.cursor = (this.cursor + 1) % this.n;
     this.p.set([rnd(-2.6, 2.6), rnd(4, 6.5), rnd(-2.4, 1.8)], i * 3);
@@ -192,5 +202,23 @@ export class CoinShower {
     if (!alive) this.mesh.visible = false;
   }
   clear() { this.life.fill(0); this.update(0); this.mesh.visible = false; }
+}
+// glowing impact cracks on the table, tinted per card
+export function crackDecal(css = '#ffffff', radius = 3.1) {
+  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const c = cv.getContext('2d'); c.translate(S / 2, S / 2); c.lineCap = 'round';
+  const crack = (x, y, a, len, w, d) => {
+    if (d <= 0 || len < 8) return;
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    c.strokeStyle = '#ffffff'; c.shadowColor = css; c.shadowBlur = 14; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke();
+    crack(x2, y2, a + (Math.random() - 0.5) * 0.8, len * 0.8, w * 0.8, d - 1);
+    if (Math.random() < 0.6) crack(x2, y2, a + (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.7), len * 0.6, w * 0.6, d - 1);
+  };
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2 + Math.random() * 0.2; crack(Math.cos(a) * 10, Math.sin(a) * 10, a, 55 + Math.random() * 40, 4, 5); }
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, 90); g.addColorStop(0, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, 90, 0, 6.3); c.fill();
+  const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.03; m.renderOrder = 5;
+  return m;
 }
 export { rnd, sm };
