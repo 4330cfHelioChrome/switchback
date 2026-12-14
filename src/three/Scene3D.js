@@ -766,6 +766,10 @@ export class Scene3D {
     this.canvas.removeEventListener('pointermove', this._move);
     this.canvas.removeEventListener('pointerleave', this._leave);
     this.canvas.removeEventListener('pointerdown', this._down);
+    this.scene.traverse((o) => {
+      o.geometry?.dispose?.();
+      for (const m of [].concat(o.material || [])) { for (const v of Object.values(m)) if (v && v.isTexture) v.dispose(); m.dispose?.(); }
+    });
     this.renderer.dispose();
   }
 }
