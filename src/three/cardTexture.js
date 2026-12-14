@@ -63,8 +63,31 @@ const SPOTS = {
   3: [[0.5, 0.24], [0.27, 0.74], [0.73, 0.74]],
 };
 
+function drawSimpleFace(ctx, n, tier) {
+  // Calm cards near 52/53: flat paper, thin frame, just the number. Tier 1 adds a soft tint.
+  const h = hueOf(n);
+  ctx.clearRect(0, 0, W, H);
+  rr(ctx, 0, 0, W, H, 22);
+  ctx.fillStyle = tier === 0 ? '#f6f5f0' : hsl(h, 30, 95);
+  ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = tier === 0 ? '#cfccc0' : hsl(h, 35, 62);
+  rr(ctx, 5, 5, W - 10, H - 10, 18); ctx.stroke();
+  if (tier === 1) {
+    ctx.fillStyle = hsl(h, 40, 88);
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 74, 0, Math.PI * 2); ctx.fill();
+  }
+  const ink = tier === 0 ? '#4a4a46' : hsl(h, 45, 30);
+  ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '700 104px system-ui, sans-serif';
+  ctx.fillText(String(n), W / 2, H / 2 + 4);
+  ctx.font = '800 46px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(String(n), 22, 62);
+  ctx.save(); ctx.translate(W - 22, H - 62); ctx.rotate(Math.PI); ctx.fillText(String(n), 0, 0); ctx.restore();
+}
+
 export function drawCardFace(ctx, n) {
   const { tier, t } = cardMeta(n);
+  if (tier <= 1) return drawSimpleFace(ctx, n, tier);
   const R = rng(n * 7919 + 13);
   const h = hueOf(n);
   const h2 = h + 40 + (n % 5) * 22;
