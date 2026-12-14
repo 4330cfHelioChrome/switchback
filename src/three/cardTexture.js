@@ -1,6 +1,7 @@
 // Ornate, glittering card faces drawn on a canvas. Every card is unique:
 // hue, motif, ray count, sparkle layout and ornaments all derive from the number.
 // The closer to 52/53, the calmer (pearl); the closer to 1 / 104, the wilder (holographic).
+import { hasTheme, drawTheme } from './cardThemes.js';
 import { cardMeta } from '../game/cardStyle.js';
 
 export const CARD_PX_W = 256;
@@ -197,6 +198,13 @@ export function drawCardFace(ctx, n) {
     ctx.font = `${tier === 5 ? 54 : 40}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.shadowColor = hsl(h2, 100, 70); ctx.shadowBlur = glow; ctx.fillStyle = '#fff';
     ctx.fillText(cardMeta(n).glyph, W / 2, 50); ctx.fillText(cardMeta(n).glyph, W / 2, H - 50);
+    ctx.restore();
+  }
+
+  // 7b. the ten extreme cards show their cinematic theme
+  if (hasTheme(n)) {
+    ctx.save(); rr(ctx, 7, 7, W - 14, H - 14, 17); ctx.clip();
+    drawTheme(ctx, n);
     ctx.restore();
   }
 
