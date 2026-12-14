@@ -1,3 +1,4 @@
+import { sfx } from './audio.js';
 import { useEffect, useRef, useState } from 'react';
 import { createGame, isPlayable, canDraw, playCard, change, drawCard, MIN_PLAYERS, MAX_PLAYERS, TURN_SECONDS } from './game/rules.js';
 import { botMove } from './game/bot.js';
@@ -75,6 +76,7 @@ export default function App() {
   }, [inGame]);
 
   function start() {
+    sfx.unlock();
     const g = createGame(count);
     startedGame.current = g;
     setLog([]);
@@ -101,6 +103,9 @@ export default function App() {
     }
   }
 
+  const [muted, setMuted] = useState(sfx.muted);
+  useEffect(() => { if (game && game.winner === null && game.turn === HUMAN) sfx.play('turn'); }, [game?.turn, game?.winner]);
+  useEffect(() => { if (game && game.winner !== null) sfx.play(game.winner === HUMAN ? 'win' : 'lose'); }, [game?.winner]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ block: 'end' }); }, [chat, chatOpen]);
 
   // Bots congratulate when the game ends.
@@ -163,6 +168,7 @@ export default function App() {
     if (!game || game.winner !== null || busy) return;
     if (game.turn !== HUMAN) return say("It's not your turn.");
     if (!isPlayable(game, n)) {
+      sfx.play('bad');
       return say(`Can't play ${n}: it must be ${game.direction === 'ascending' ? 'higher' : 'lower'} than ${game.center}.`);
     }
     commit(playCard(game, n), { type: 'play', player: HUMAN, card: n }, `You played ${n}`);
@@ -208,6 +214,7 @@ export default function App() {
         <canvas ref={canvasRef} />
         {loading && <div className="loading"><div className="spinner" />Setting the table...</div>}
         <div className="overlay" ref={overlayRef} />
+        <button className="sound-btn" title="Sound" onClick={() => { sfx.unlock(); sfx.setMuted(!muted); setMuted(!muted); }}>{muted ? '🔇' : '🔊'}</button>
       </div>
 
       <div className="hud top">
