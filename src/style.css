@@ -1,0 +1,18 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #1d2b24; color: #eee; }
+.screen { max-width: 760px; margin: 0 auto; padding: 16px; text-align: center; }
+button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 0; cursor: pointer; background: #3a5a4a; color: #fff; }
+button:disabled { opacity: .35; cursor: not-allowed; }
+button.primary { background: #e0a030; color: #000; font-weight: bold; margin-left: 10px; }
+.opponents { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+.opp { background: #2c4136; padding: 8px 14px; border-radius: 8px; border: 2px solid transparent; }
+.opp.active { border-color: #e0a030; }
+.table { margin: 16px 0; }
+.center-card { display: inline-block; width: 110px; line-height: 150px; font-size: 48px; font-weight: bold; background: #fff; color: #222; border-radius: 12px; }
+.dir { margin-top: 8px; font-size: 18px; color: #e0a030; }
+.deck { color: #aaa; font-size: 14px; }
+.banner { margin: 10px 0; font-size: 18px; }
+.actions { display: flex; gap: 10px; justify-content: center; margin-bottom: 12px; }
+.hand { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.card { width: 48px; height: 66px; background: #fff; color: #222; font-weight: bold; font-size: 16px; padding: 0; }
+.card:not(:disabled):hover { background: #ffe9a8; }
+.log { list-style: none; padding: 0; color: #9ab; font-size: 13px; }
