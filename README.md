@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/hero.png" alt="SwitchBack" width="360"></p>
+
 # SwitchBack
 
 Card game: empty your hand first. Currently local only (you vs bots). Online play comes later, after the game itself is polished. Rules: see [RULES.md](RULES.md).
@@ -24,6 +26,7 @@ npm run build   # production build to dist/
 
 ## Changelog
 
+- 0.3.0: Favicon, 3D seated opponents, card design that gets bolder the further from 52/53 (tiers 0-4).
 - 0.2.0: 3D table, fanned hand, animated play/draw/change.
 - 0.1.1: GitHub Pages deploy via Actions (.github/workflows/deploy.yml).
 - 0.1.0: New start from switchback-l2. Rules per RULES.md, local play vs 2-5 bots.
