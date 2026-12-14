@@ -21,6 +21,17 @@ export const SHOWS = {
   102: { snd: 'meteor', rar: 'LEGENDARY', title: 'METEOR SHOWER', sub: 'stars fall on the table', css: '#ffb070', cam: 'dutch', dir: -1, mode: 'flyby', orb: { r0: 1.6, r1: 2.6, h0: 1.0, h1: 2.2, rev: 1.0, dir: 1, a0: 2 }, trail: 'flame', sky: 7, a: [0.08, 0.02, 0.04], b: [0.4, 0.12, 0.08], c: [1, 0.4, 0.1], ash: 1, objs: ['meteors'], tint: 0x8a4a3a, dur: 4.4 },
   103: { snd: 'fire', rar: 'MYTHIC', title: 'INFERNO', sub: 'everything burns', css: '#ff8a3f', cam: 'low', dir: -1, mode: 'handheld', orb: { r0: 2.2, r1: 1.4, h0: 0.4, h1: 1.1, rev: 0.7, dir: -1, a0: 1 }, trail: 'flame', sky: 4, a: [0.1, 0.01, 0], b: [0.55, 0.12, 0.02], c: [1, 0.5, 0.1], embers: 1, ash: 0.6, objs: ['fire'], tint: 0xb85a30, dur: 4.4 },
   104: { snd: 'nova', rar: 'MYTHIC', title: 'SUPERNOVA', sub: 'the highest of the high', css: '#ffb347', cam: 'pull', mode: 'pullback', orb: { r0: 3.0, r1: 1.2, h0: 1.8, h1: 1.2, rev: 1.3, dir: 1, a0: 0 }, trail: 'spark', sky: 2, a: [0.15, 0.03, 0.02], b: [0.7, 0.25, 0.1], c: [1, 0.8, 0.4], embers: 1, objs: ['nova'], tint: 0xd07a40, dur: 4.6 },
+
+  6: { mini: 1, snd: 'ice', rar: 'EPIC', title: 'DEEP SEA', sub: 'glowing in the dark', css: '#4dd8ff', cam: 'crane', mode: 'rise', orb: { r0: 2.4, r1: 1.6, h0: 0.3, h1: 1.8, rev: 0.4, dir: 1, a0: 0.8 }, trail: 'ember', sky: 1, a: [0, 0.06, 0.16], b: [0, 0.22, 0.34], c: [0.2, 0.9, 1], rib: [0x2dd8ff, 0xff6ad5, 0x4dfff0], wx: [{ k: 'ember', rate: 46, tint: [0.5, 0.9, 1], bottom: 1, vy: [0.5, 1.2], vx: [-0.1, 0.1], size: [0.1, 0.22], life: 3.4, drag: 0.1 }], objs: ['aurora'], tint: 0x2a7fa0, dur: 3.4 },
+  7: { mini: 1, snd: 'ice', rar: 'EPIC', title: 'CRYSTAL CAVE', sub: 'gems in the dark', css: '#c58bff', cam: 'spiral', dir: 1, orb: { r0: 2.2, r1: 1.4, h0: 1.8, h1: 1.2, rev: 0.8, dir: -1, a0: 0.4 }, trail: 'shard', sky: 2, a: [0.08, 0.02, 0.18], b: [0.3, 0.12, 0.5], c: [0.7, 0.5, 1], wx: [{ k: 'shard', rate: 16, tint: [0.7, 0.6, 1], bottom: 1, vy: [0.2, 0.6], vx: [-0.2, 0.2], size: [0.25, 0.5], life: 3 }, { k: 'spark', rate: 30, tint: [0.7, 1, 0.95], vy: [-0.1, 0.1], vx: [-0.1, 0.1], size: [0.1, 0.22], life: 2.2 }], objs: ['ice'], tint: 0x6a4a9a, dur: 3.4 },
+  8: { mini: 1, snd: 'wind', rar: 'EPIC', title: 'SPIRIT FOREST', sub: 'fireflies wake', css: '#9cff6a', cam: 'low', dir: 1, mode: 'handheld', orb: { r0: 2.2, r1: 1.6, h0: 0.5, h1: 1.2, rev: 0.6, dir: 1, a0: 1.5 }, trail: 'spark', sky: 7, a: [0, 0.08, 0.06], b: [0.05, 0.3, 0.2], c: [0.5, 1, 0.5], wx: [{ k: 'spark', rate: 44, tint: [0.85, 1, 0.4], vy: [-0.1, 0.25], vx: [-0.25, 0.25], size: [0.12, 0.25], life: 3.2 }], objs: [], tint: 0x2e7a50, dur: 3.4 },
+  9: { mini: 1, snd: 'wind', rar: 'EPIC', title: 'MOONLIGHT', sub: 'a silver night', css: '#cfe0ff', cam: 'pull', mode: 'pullback', orb: { r0: 2.6, r1: 2.0, h0: 1.2, h1: 1.5, rev: 0.3, dir: -1, a0: 0 }, trail: 'spark', sky: 7, a: [0.02, 0.05, 0.18], b: [0.2, 0.3, 0.6], c: [0.7, 0.8, 1], wx: [{ k: 'ash', rate: 22, tint: [0.9, 0.95, 1], vy: [-0.25, -0.1], vx: [-0.1, 0.1], size: [0.08, 0.16], life: 4 }, { k: 'spark', rate: 16, tint: [0.85, 0.92, 1], vy: [-0.05, 0.1], vx: [-0.1, 0.1], size: [0.1, 0.2], life: 3 }], objs: [], tint: 0x6a80b0, dur: 3.4 },
+  10: { mini: 1, snd: 'gold', rar: 'EPIC', title: 'CLOCKWORK', sub: 'gears turn', css: '#e0a85a', cam: 'dolly', mode: 'dutch', orb: { r0: 2.2, r1: 1.5, h0: 1.3, h1: 1.1, rev: 0.7, dir: 1, a0: 0 }, trail: 'coin', sky: 6, a: [0.15, 0.09, 0.03], b: [0.5, 0.32, 0.12], c: [1, 0.75, 0.4], wx: [{ k: 'coin', rate: 14, tint: [0.75, 0.62, 0.45], vy: [-0.6, -0.3], vx: [-0.2, 0.2], size: [0.25, 0.4], life: 4 }, { k: 'spark', rate: 20, tint: [1, 0.8, 0.45], vy: [-0.1, 0.2], vx: [-0.2, 0.2], size: [0.1, 0.2], life: 2 }], objs: [], tint: 0x8a6030, dur: 3.4 },
+  95: { mini: 1, snd: 'meteor', rar: 'EPIC', title: 'DESERT SUNSET', sub: 'wind and sand', css: '#ffae4a', cam: 'orbit', dir: 1, mode: 'flyby', orb: { r0: 2.4, r1: 2.0, h0: 0.8, h1: 1.2, rev: 0.5, dir: 1, a0: 0 }, trail: 'ash', sky: 7, a: [0.2, 0.06, 0.15], b: [0.8, 0.35, 0.15], c: [1, 0.6, 0.2], wx: [{ k: 'ash', rate: 70, tint: [1, 0.75, 0.4], vy: [-0.1, 0.1], vx: [2, 4.5], size: [0.06, 0.14], life: 2.2, drag: 0.05 }], objs: [], tint: 0xa86a3a, dur: 3.4 },
+  96: { mini: 1, snd: 'wind', rar: 'EPIC', title: 'SAKURA', sub: 'petals on the wind', css: '#ff9ccb', cam: 'dutch', dir: -1, mode: 'topdown', orb: { r0: 2, r1: 1.4, h0: 3.2, h1: 2.2, rev: 0.6, dir: 1, a0: 0.5 }, trail: 'ash', sky: 2, a: [0.35, 0.12, 0.25], b: [1, 0.55, 0.7], c: [1, 0.7, 0.85], wx: [{ k: 'ash', rate: 50, tint: [1, 0.55, 0.75], vy: [-0.7, -0.35], vx: [0.2, 0.7], size: [0.12, 0.24], life: 4.5, drag: 0.1 }], objs: [], tint: 0xc07090, dur: 3.4 },
+  97: { mini: 1, snd: 'storm', rar: 'EPIC', title: 'SYNTHWAVE', sub: 'neon horizon', css: '#ff4dc8', cam: 'whip', dir: 1, mode: 'whip', orb: { r0: 1.6, r1: 2.2, h0: 1.2, h1: 0.8, rev: 1.2, dir: -1, a0: 1 }, trail: 'spark', sky: 1, a: [0.1, 0.01, 0.2], b: [0.7, 0.1, 0.55], c: [0.2, 0.9, 1], rib: [0xff4dc8, 0x37e6ff, 0xffe45e], wx: [{ k: 'spark', rate: 44, tint: [1, 0.4, 0.85], bottom: 1, vy: [0.4, 1.1], vx: [-0.2, 0.2], size: [0.1, 0.22], life: 3 }, { k: 'spark', rate: 20, tint: [0.3, 0.9, 1], bottom: 1, vy: [0.3, 0.9], vx: [-0.2, 0.2], size: [0.1, 0.2], life: 3 }], objs: ['aurora'], tint: 0x8a2a8a, dur: 3.4 },
+  98: { mini: 1, snd: 'gold', rar: 'EPIC', title: 'ROYAL', sub: 'fit for a crown', css: '#e8c35a', cam: 'topdown', dir: 1, mode: 'dollyzoom', orb: { r0: 2.4, r1: 1.4, h0: 1.4, h1: 1.8, rev: 0.7, dir: 1, a0: 0 }, trail: 'coin', sky: 6, a: [0.2, 0.05, 0.4], b: [0.6, 0.3, 0.8], c: [1, 0.85, 0.4], wx: [{ k: 'coin', rate: 22, tint: [1, 0.9, 0.6], vy: [-1.2, -0.7], vx: [-0.2, 0.2], size: [0.25, 0.4], life: 4 }, { k: 'spark', rate: 30, tint: [0.8, 0.6, 1], vy: [-0.1, 0.2], vx: [-0.2, 0.2], size: [0.1, 0.22], life: 2.4 }], objs: [], tint: 0x7a4aa0, dur: 3.4 },
+  99: { mini: 1, snd: 'storm', rar: 'EPIC', title: 'MATRIX', sub: 'wake up', css: '#3cff78', cam: 'zoom', mode: 'handheld', orb: { r0: 2.2, r1: 1.6, h0: 1, h1: 1.2, rev: 0.5, dir: -1, a0: 2 }, trail: 'rain', sky: 4, a: [0, 0.06, 0.02], b: [0, 0.3, 0.1], c: [0.2, 1, 0.4], wx: [{ k: 'rain', rate: 170, tint: [0.3, 1, 0.5], vy: [-9, -6], vx: [0, 0], size: [0.4, 0.8], life: 0.9 }], objs: [], tint: 0x1a6a30, dur: 3.4 },
 };
 
 for (const c of Object.values(SHOWS)) for (const k of ['a', 'b']) c[k] = c[k].map((v) => Math.min(1, v * 2 + 0.06)); // brighter: never a black screen
@@ -128,7 +139,7 @@ export class Showcase {
     for (const f of Object.values(this.fields)) f.clear();
     const t0 = c.clock.elapsedTime;
     sfx.rise(cfg.snd);
-    this.follow = { n, cfg, mesh, t0, hoverT: 2.6, dur: 2.9, released: false, centerPos, centerQ, cam: c.camera.position.clone(), look: V(0, -0.05, 0.3), nextRing: 0.9 };
+    this.follow = { n, cfg, mesh, t0, hoverT: cfg.mini ? 1.6 : 2.6, dur: cfg.mini ? 1.9 : 2.9, released: false, centerPos, centerQ, cam: c.camera.position.clone(), look: V(0, -0.05, 0.3), nextRing: 0.9 };
     this.followHidden = []; // the hand stays visible (it has its own camera)
     const u = c.sky.mat.uniforms;
     u.uMode.value = cfg.sky; u.uA.value.copy(col(cfg.a)); u.uB.value.copy(col(cfg.b)); u.uC.value.copy(col(cfg.c));
@@ -209,11 +220,11 @@ export class Showcase {
     c.particles.emit(V(0, 0.1, 0), 140, { color: new THREE.Color(cfg.css), speed: 3, life: 1.5, spread: 2, up: 0.5 });
     c.fx.ring(V(), new THREE.Color(cfg.css), { size: 4, dur: 1.0 }); c.fx.ring(V(), 0xffffff, { size: 6.5, dur: 1.4, delay: 0.1 });
     c.fx.pillar(V(), new THREE.Color(cfg.css), { dur: 1.0, height: 6 }); c.fx.light(V(), new THREE.Color(cfg.css));
-    sky.uFlash.value = 1.6; c.shakeAmp = Math.max(c.shakeAmp, 0.22);
+    sky.uFlash.value = 1.6; c.shakeAmp = Math.max(c.shakeAmp, cfg.mini ? 0.1 : 0.22);
     // --- maximum impact: hit-stop + slow-motion, sound, haptics, screen punch, speed lines, shockwaves, floor cracks ---
-    sfx.hit(cfg.snd); c.slowmo = performance.now();
-    try { navigator.vibrate?.([60, 30, 120]); } catch { /* optional */ }
-    this.impactOverlay(cfg);
+    sfx.hit(cfg.snd);
+    if (!cfg.mini) { c.slowmo = performance.now(); this.impactOverlay(cfg); }
+    try { navigator.vibrate?.(cfg.mini ? [40] : [60, 30, 120]); } catch { /* optional */ }
     for (let i = 0; i < 4; i++) c.fx.ring(V(), i % 2 ? 0xffffff : new THREE.Color(cfg.css), { size: 5 + i * 2.5, dur: 1.1 + i * 0.3, delay: i * 0.12 });
     c.particles.emit(V(0, 0.1, 0), 260, { color: new THREE.Color(cfg.css), speed: 4.2, life: 1.8, spread: 2.4, up: 0.8 });
     c.particles.emit(V(0, 0.1, 0), 120, { color: 0xffffff, speed: 5, life: 1.2, spread: 2.8, up: 0.5 });
@@ -336,7 +347,7 @@ export class Showcase {
       o.glaze = frostGlaze(); g.add(o.glaze);
     } else if (kind === 'aurora') {
       for (let i = 0; i < 3; i++) {
-        const m = auroraRibbon(i ? 0x33ffaa : 0x44ccff, i === 1 ? 0xaa66ff : 0x66ffdd, 34, 6 + i);
+        const rb = this.cur.cfg.rib; const m = auroraRibbon(rb ? rb[i % rb.length] : i ? 0x33ffaa : 0x44ccff, rb ? rb[(i + 1) % rb.length] : i === 1 ? 0xaa66ff : 0x66ffdd, 34, 6 + i);
         m.position.set(0, 5 + i * 1.4, -11 - i * 2); m.rotation.x = -0.15; g.add(m); o.parts.push(m);
       }
     } else if (kind === 'storm') {
@@ -428,6 +439,10 @@ export class Showcase {
       this.rate('ash', 28 * cfg.ash * mix, dt, () => A.spawn({ pos: [rnd(-5, 5), rnd(3, 5), rnd(-4, 3)], vel: [rnd(-0.2, 0.2), rnd(-0.7, -0.3), rnd(-0.1, 0.1)], life: rnd(3, 4.5), size: rnd(0.07, 0.14), rotv: rnd(-1, 1), drag: 0.3 }));
     }
 
+    (cfg.wx || []).forEach((w, i) => {
+      const F = this.F(w.k), rg = (r) => rnd(r[0], r[1]);
+      this.rate('wx' + i, w.rate * mix, dt, () => F.spawn({ pos: [rnd(-6, 6), w.bottom ? rnd(0.1, 1.2) : rnd(0.4, 6), rnd(-5, 3)], vel: [rg(w.vx), rg(w.vy), rnd(-0.2, 0.2)], life: w.life || 3, size: rg(w.size), tint: w.tint, rotv: rnd(-1.5, 1.5), drag: w.drag ?? 0.2, fps: 5 }));
+    });
     for (const o of this.cur.objs) this.animate(o, k, el, dt, cfg, mix);
     return true;
   }
