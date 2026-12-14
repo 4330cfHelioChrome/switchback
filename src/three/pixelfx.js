@@ -10,76 +10,109 @@ function mulberry(seed) {
 const dot = (c, x, y, col) => { c.fillStyle = col; c.fillRect(x, y, 1, 1); };
 
 const DEFS = {
-  snow: { fw: 15, fh: 15, frames: 6 },
-  ember: { fw: 7, fh: 7, frames: 4 },
-  coin: { fw: 14, fh: 14, frames: 6 },
-  spark: { fw: 11, fh: 11, frames: 4 },
-  flame: { fw: 20, fh: 32, frames: 4 },
-  rain: { fw: 3, fh: 16, frames: 1 },
-  ash: { fw: 8, fh: 8, frames: 4 },
-  shard: { fw: 12, fh: 22, frames: 4 },
+  snow: { fw: 21, fh: 21, frames: 6 },
+  ember: { fw: 11, fh: 11, frames: 6 },
+  coin: { fw: 16, fh: 16, frames: 8 },
+  spark: { fw: 15, fh: 15, frames: 6 },
+  flame: { fw: 24, fh: 40, frames: 6 },
+  rain: { fw: 3, fh: 20, frames: 1 },
+  ash: { fw: 10, fh: 10, frames: 4 },
+  shard: { fw: 14, fh: 28, frames: 6 },
+};
+// per kind: soft glow halo strength + colour, twinkle amount, shrink over life, colour it cools toward
+export const LOOK = {
+  snow: { glow: 0.35, gc: [0.75, 0.9, 1], tw: 0.35, shrink: 0.2, cool: null },
+  ember: { glow: 0.9, gc: [1, 0.55, 0.2], tw: 0.25, shrink: 0.75, cool: [1, 0.35, 0.15] },
+  coin: { glow: 0.3, gc: [1, 0.85, 0.35], tw: 0.3, shrink: 0.1, cool: null },
+  spark: { glow: 1.0, gc: [1, 0.9, 0.55], tw: 0.5, shrink: 0.7, cool: [1, 0.6, 0.3] },
+  flame: { glow: 0.55, gc: [1, 0.5, 0.15], tw: 0.1, shrink: 0.55, cool: [0.9, 0.3, 0.15] },
+  rain: { glow: 0, gc: [1, 1, 1], tw: 0, shrink: 0, cool: null },
+  ash: { glow: 0.12, gc: [1, 0.5, 0.2], tw: 0, shrink: 0.3, cool: null },
+  shard: { glow: 0.45, gc: [0.6, 0.9, 1], tw: 0.45, shrink: 0.25, cool: null },
 };
 
 function drawSnow(c, f) {
-  const R = mulberry(f * 17 + 3), len = 4 + (f % 3) * 1, branch = 2 + (f % 2) * 2;
+  const m = 10, len = 7 + (f % 3), br1 = 3, br2 = 5 + (f % 2);
+  const ray = (a, r0, r1, col) => { for (let r = r0; r <= r1; r++) dot(c, Math.round(m + Math.cos(a) * r), Math.round(m + Math.sin(a) * r), typeof col === 'function' ? col(r) : col); };
   for (let k = 0; k < 6; k++) {
-    const a = (k * Math.PI) / 3;
-    for (let r = 0; r <= len + 2; r++) dot(c, Math.round(7 + Math.cos(a) * r), Math.round(7 + Math.sin(a) * r), r > len ? '#bfe6ff' : '#ffffff');
-    for (const side of [-1, 1]) for (let r = 1; r <= (f % 2 ? 2 : 1); r++) {
+    const a = (k * Math.PI) / 3 + (f % 2 ? 0 : Math.PI / 6) * 0;
+    ray(a, 0, len + 1, (r) => (r > len ? '#7fc4f0' : r > len - 2 ? '#e8f8ff' : '#ffffff'));
+    for (const side of [-1, 1]) {
       const ba = a + side * (Math.PI / 3);
-      dot(c, Math.round(7 + Math.cos(a) * branch + Math.cos(ba) * r), Math.round(7 + Math.sin(a) * branch + Math.sin(ba) * r), '#dff3ff');
+      for (const [at, bl] of [[br1, 2], [br2, f % 3 === 0 ? 3 : 2]]) for (let r = 1; r <= bl; r++) dot(c, Math.round(m + Math.cos(a) * at + Math.cos(ba) * r), Math.round(m + Math.sin(a) * at + Math.sin(ba) * r), r === bl ? '#9fd6ff' : '#dff3ff');
     }
   }
-  dot(c, 7, 7, '#ffffff'); void R;
+  for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) dot(c, m + x, m + y, x || y ? '#bfe6ff' : '#ffffff');
+  if (f % 2) dot(c, m + 3, m - 4, '#ffffff');
 }
 function drawEmber(c, f) {
-  const R = mulberry(f * 7 + 1);
-  for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
-    const d = Math.hypot(x - 3, y - 3) + (R() - 0.5) * 0.9;
-    const col = d < 1.0 ? '#fff6c0' : d < 1.9 ? '#ffc23a' : d < 2.7 ? '#ff6a1a' : d < 3.3 ? '#b02a10' : null;
+  const R = mulberry(f * 7 + 1), m = 5;
+  for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) {
+    const d = Math.hypot((x - m) * 1.05, (y - m) * 0.95) + (R() - 0.5) * 1.1;
+    const col = d < 1.2 ? '#ffffff' : d < 2.1 ? '#fff2a8' : d < 3.0 ? '#ffc23a' : d < 3.9 ? '#ff7a1a' : d < 4.6 ? '#c8300e' : d < 5.1 && R() > 0.5 ? '#6a1408' : null;
     if (col) dot(c, x, y, col);
   }
 }
 function drawCoin(c, f) {
-  const w = [12, 10, 6, 2, 6, 10][f], cx = 7;
-  for (let y = 1; y < 13; y++) {
-    const yy = (y - 6.5) / 5.7, half = (w / 2) * Math.sqrt(Math.max(0, 1 - yy * yy));
-    for (let x = Math.ceil(cx - half); x < Math.floor(cx + half); x++) {
-      const edge = x === Math.ceil(cx - half) || x === Math.floor(cx + half) - 1 || y === 1 || y === 12;
-      dot(c, x, y, edge ? '#a8740a' : (x + y) % 5 === 0 && w > 5 ? '#ffe680' : '#ffcf3a');
+  const w = [14, 13, 10, 5, 2, 5, 10, 13][f], cx = 8, H = 14;
+  const half0 = w / 2;
+  if (w <= 3) { for (let y = 1; y < 15; y++) { dot(c, 7, y, '#a8740a'); dot(c, 8, y, y % 3 ? '#ffd84a' : '#fff0a0'); } return; }
+  for (let y = 1; y < 15; y++) {
+    const yy = (y - 7.5) / (H / 2), half = half0 * Math.sqrt(Math.max(0, 1 - yy * yy));
+    const x0 = Math.ceil(cx - half), x1 = Math.floor(cx + half) - 1;
+    for (let x = x0; x <= x1; x++) {
+      const u = (x - cx) / Math.max(1, half), edge = x === x0 || x === x1 || y === 1 || y === 14;
+      const inner = Math.hypot(u * 7, (y - 7.5)) > 5.2;
+      const lit = u < -0.2 && y < 8;
+      dot(c, x, y, edge ? '#8a5a06' : inner ? (lit ? '#ffe680' : '#d89a1a') : lit ? '#fff3b0' : y > 10 ? '#e8a828' : '#ffcf3a');
     }
   }
-  if (w > 6) { for (let y = 5; y < 9; y++) dot(c, 6, y, '#b8860b'); dot(c, 8, 4, '#fff3b0'); dot(c, 4, 3, '#fff3b0'); }
+  if (w >= 10) { // embossed star
+    for (const [x, y] of [[0, -3], [0, -2], [-1, -1], [0, -1], [1, -1], [-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0], [-1, 1], [0, 1], [1, 1], [-2, 2], [2, 2], [-2, 3], [2, 3]]) dot(c, cx + Math.round(x * w / 14), 8 + y, '#b8780a');
+    dot(c, cx - 3, 4, '#ffffff'); dot(c, cx - 4, 5, '#fff8d0');
+  }
 }
 function drawSpark(c, f) {
-  const L = 2 + f, m = 5;
+  const m = 7, L = [3, 5, 7, 6, 4, 2][f], D = Math.max(1, Math.floor(L / 2.5));
   for (let r = 0; r <= L; r++) {
-    const col = r === 0 ? '#ffffff' : r < 3 ? '#fff0b0' : '#ffd24d';
+    const col = r === 0 ? '#ffffff' : r < 2 ? '#fffbe0' : r < L - 1 ? '#ffe680' : '#ffb84d';
     dot(c, m + r, m, col); dot(c, m - r, m, col); dot(c, m, m + r, col); dot(c, m, m - r, col);
   }
-  dot(c, m + 1, m + 1, '#fff6d0'); dot(c, m - 1, m - 1, '#fff6d0'); dot(c, m + 1, m - 1, '#fff6d0'); dot(c, m - 1, m + 1, '#fff6d0');
+  for (let r = 1; r <= D; r++) { const col = r === 1 ? '#fff6d0' : '#ffd24d'; dot(c, m + r, m + r, col); dot(c, m - r, m - r, col); dot(c, m + r, m - r, col); dot(c, m - r, m + r, col); }
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(c, m + x, m + y, '#ffffff');
 }
 function drawFlame(c, f) {
-  const R = mulberry(f * 31 + 5), W = 20, H = 32;
+  const R = mulberry(f * 31 + 5), W = 24, H = 40;
   for (let y = 0; y < H; y++) {
-    const t = y / (H - 1); // 0 top .. 1 bottom
-    const half = t < 0.7 ? Math.pow(t / 0.7, 0.85) * 7.5 : Math.sqrt(Math.max(0, 1 - (t - 0.7) / 0.3)) * 7.5;
-    const sway = Math.sin(t * 6 + f * 1.7) * (1 - t) * 3;
+    const t = y / (H - 1);
+    const half = t < 0.72 ? Math.pow(t / 0.72, 0.8) * 9.5 : Math.sqrt(Math.max(0, 1 - (t - 0.72) / 0.28)) * 9.5;
+    const sway = Math.sin(t * 7 + f * 1.1) * (1 - t) * 3.5 + Math.sin(t * 17 + f * 2.3) * (1 - t) * 0.8;
     for (let x = 0; x < W; x++) {
-      const dx = x - 9.5 - sway;
-      const d = Math.abs(dx) / Math.max(0.5, half) + (R() - 0.5) * 0.35;
+      const dx = x - 11.5 - sway;
+      const d = Math.abs(dx) / Math.max(0.5, half) + (R() - 0.5) * 0.3;
       if (d > 1) continue;
-      const core = d + (1 - t) * 0.25;
-      const col = core < 0.28 ? '#fffbe0' : core < 0.5 ? '#ffe36a' : core < 0.75 ? '#ff9a1f' : t < 0.25 ? '#c02510' : '#e8481a';
+      const tongue = Math.sin(x * 1.3 + f * 2 + t * 9) * 0.12 * (1 - t);
+      const core = d + (1 - t) * 0.3 + tongue;
+      const col = d > 0.9 ? (t < 0.3 ? '#7a1408' : '#a82a0c') : core < 0.26 ? '#ffffff' : core < 0.42 ? '#fff4b8' : core < 0.6 ? '#ffd24a' : core < 0.8 ? '#ff8a1a' : '#e8481a';
       dot(c, x, y, col);
     }
   }
+  for (let i = 0; i < 3; i++) dot(c, Math.round(8 + R() * 8), Math.round(R() * 6), '#ffb04a');
 }
-function drawRain(c) { for (let y = 0; y < 16; y++) dot(c, 1, y, y < 4 ? '#7a95b8' : y < 12 ? '#cfe8ff' : '#ffffff'); }
-function drawAsh(c, f) { const R = mulberry(f * 13 + 9); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const d = Math.hypot(x - 3.5, y - 3.5) + R() * 1.6; if (d < 3.6) dot(c, x, y, d < 2 ? '#8a8a8a' : '#4a4a4a'); } }
+function drawRain(c) { for (let y = 0; y < 20; y++) { dot(c, 1, y, y < 5 ? '#6a85a8' : y < 15 ? '#cfe8ff' : '#ffffff'); if (y > 12) dot(c, 0, y, '#8fb0d0'); } }
+function drawAsh(c, f) { const R = mulberry(f * 13 + 9); for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) { const d = Math.hypot(x - 4.5, y - 4.5) + R() * 1.8; if (d < 4.4) dot(c, x, y, d < 1.6 && f % 2 ? '#ff8a3a' : d < 2.4 ? '#a0a0a0' : d < 3.4 ? '#6a6a6a' : '#3a3a3a'); } }
 function drawShard(c, f) {
-  const R = mulberry(f * 5 + 2);
-  for (let y = 0; y < 22; y++) { const half = (1 - Math.abs(y - 11) / 11) * (3.5 + (f % 2)); for (let x = 0; x < 12; x++) { const dx = Math.abs(x - 5.5); if (dx <= half) dot(c, x, y, dx < half * 0.35 ? '#ffffff' : R() > 0.2 ? '#9fe3ff' : '#5fb6e8'); } }
+  const R = mulberry(f * 5 + 2), W = 14, H = 28, m = 6.5, wid = 4.2 + (f % 3) * 0.7, tip = 4 + (f % 2) * 3;
+  for (let y = 0; y < H; y++) {
+    const half = y < tip ? (y / tip) * wid : y > H - 6 ? ((H - 1 - y) / 5) * wid : wid - (y - tip) * 0.06;
+    for (let x = 0; x < W; x++) {
+      const dx = x - m; if (Math.abs(dx) > half) continue;
+      const edge = Math.abs(dx) > half - 1;
+      const col = edge ? '#3f8ac8' : dx < -half * 0.3 ? '#e8f8ff' : dx < 0.3 ? (R() > 0.85 ? '#ffffff' : '#bfeaff') : dx < half * 0.6 ? '#7fcaf0' : '#5aa8dc';
+      dot(c, x, y, col);
+    }
+  }
+  for (let y = tip; y < H - 7; y += 2) dot(c, Math.round(m - 1), y, '#ffffff');
 }
 const DRAW = { snow: drawSnow, ember: drawEmber, coin: drawCoin, spark: drawSpark, flame: drawFlame, rain: drawRain, ash: drawAsh, shard: drawShard };
 
@@ -95,26 +128,34 @@ export function makeAtlas(kind) {
   return { tex, ...d };
 }
 
+const PAD = 1.8; // quad is larger than the sprite: the extra area carries the soft glow halo
 const VS = `
-attribute vec3 aPos; attribute vec2 aSize; attribute float aFrame, aAlpha, aRot; attribute vec3 aTint;
-varying vec2 vUv; varying float vA, vF; varying vec3 vT;
+attribute vec3 aPos; attribute vec2 aSize; attribute float aFrame, aAlpha, aRot, aSeed; attribute vec3 aTint;
+uniform float uTime, uTw;
+varying vec2 vUv; varying float vA, vF, vTw; varying vec3 vT;
 void main(){
   vUv = uv; vF = aFrame; vT = aTint;
   vec4 mv = viewMatrix * modelMatrix * vec4(aPos, 1.0);
   vA = aAlpha * smoothstep(0.7, 2.2, -mv.z); // fade sprites that pass close to the camera
+  vTw = 1.0 - uTw + uTw * (0.5 + 0.5 * sin(uTime * (5.0 + aSeed * 6.0) + aSeed * 40.0));
   float c = cos(aRot), s = sin(aRot);
-  vec2 p = position.xy * aSize; p = vec2(p.x*c - p.y*s, p.x*s + p.y*c);
+  vec2 p = position.xy * aSize * ${PAD.toFixed(2)}; p = vec2(p.x*c - p.y*s, p.x*s + p.y*c);
   mv.xy += p;
   gl_Position = projectionMatrix * mv;
 }`;
 const FS = `
-uniform sampler2D uMap; uniform float uFrames;
-varying vec2 vUv; varying float vA, vF; varying vec3 vT;
+uniform sampler2D uMap; uniform float uFrames, uGlow; uniform vec3 uGc;
+varying vec2 vUv; varying float vA, vF, vTw; varying vec3 vT;
 void main(){
-  vec2 uv = vec2((floor(vF + 0.5) + vUv.x) / uFrames, vUv.y);
-  vec4 c = texture2D(uMap, uv);
-  if (c.a < 0.05 || vA < 0.01) discard;
-  gl_FragColor = vec4(c.rgb * vT, c.a * vA);
+  if (vA < 0.01) discard;
+  vec2 q = (vUv - 0.5) * ${PAD.toFixed(2)} + 0.5;
+  vec4 c = vec4(0.0);
+  if (q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0) c = texture2D(uMap, vec2((mod(floor(vF + 0.5), uFrames) + clamp(q.x, 0.001, 0.999)) / uFrames, q.y));
+  float r = length((vUv - 0.5) * 2.0);
+  float halo = uGlow * exp(-r * r * 5.0) * vTw;
+  if (c.a > 0.05) { gl_FragColor = vec4(c.rgb * vT * (0.85 + 0.3 * vTw), c.a * vA); return; }
+  if (halo < 0.01) discard;
+  gl_FragColor = vec4(uGc * vT, halo * 0.55 * vA);
 }`;
 
 export class PixelField {
@@ -126,14 +167,14 @@ export class PixelField {
     const g = new THREE.InstancedBufferGeometry();
     g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
     const mk = (n) => new THREE.InstancedBufferAttribute(new Float32Array(cap * n), n).setUsage(THREE.DynamicDrawUsage);
-    this.aPos = mk(3); this.aSize = mk(2); this.aFrame = mk(1); this.aAlpha = mk(1); this.aRot = mk(1); this.aTint = mk(3);
+    this.aPos = mk(3); this.aSize = mk(2); this.aFrame = mk(1); this.aAlpha = mk(1); this.aRot = mk(1); this.aTint = mk(3); this.aSeed = mk(1);
     g.setAttribute('aPos', this.aPos); g.setAttribute('aSize', this.aSize); g.setAttribute('aFrame', this.aFrame);
-    g.setAttribute('aAlpha', this.aAlpha); g.setAttribute('aRot', this.aRot); g.setAttribute('aTint', this.aTint);
+    g.setAttribute('aAlpha', this.aAlpha); g.setAttribute('aRot', this.aRot); g.setAttribute('aTint', this.aTint); g.setAttribute('aSeed', this.aSeed);
     g.instanceCount = cap;
     const mat = new THREE.ShaderMaterial({
       vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: { uMap: { value: atlas.tex }, uFrames: { value: atlas.frames } },
+      uniforms: { uMap: { value: atlas.tex }, uFrames: { value: atlas.frames }, uTime: { value: 0 }, uTw: { value: LOOK[kind].tw }, uGlow: { value: LOOK[kind].glow }, uGc: { value: new THREE.Color(...LOOK[kind].gc) } },
     });
     this.mesh = new THREE.Mesh(g, mat);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 450;
@@ -157,12 +198,14 @@ export class PixelField {
     this.frame[i] = frame ?? Math.floor(Math.random() * this.atlas.frames); this.fps[i] = fps;
     this.grav[i] = gravity; this.drag[i] = drag; this.bounce[i] = bounce;
     this.tint.set(tint, i * 3);
+    this.aSeed.array[i] = Math.random(); this.aSeed.needsUpdate = true;
     this.mesh.visible = true;
   }
   clear() { this.life.fill(0); this.aAlpha.array.fill(0); this.aAlpha.needsUpdate = true; this.mesh.visible = false; }
   update(dt) {
     if (!this.mesh.visible) return;
-    const { atlas } = this; const asp = atlas.fw / atlas.fh;
+    const { atlas } = this; const asp = atlas.fw / atlas.fh, look = LOOK[this.kind];
+    this.mesh.material.uniforms.uTime.value = (performance.now() / 1000) % 1000;
     let alive = 0;
     for (let i = 0; i < this.cap; i++) {
       if (this.life[i] <= 0) { this.aAlpha.array[i] = 0; continue; }
@@ -175,12 +218,16 @@ export class PixelField {
       if (this.bounce[i] && this.p[i3 + 1] < 0.03) { this.p[i3 + 1] = 0.03; this.v[i3 + 1] *= -this.bounce[i]; this.v[i3] *= 0.8; this.v[i3 + 2] *= 0.8; }
       this.rot[i] += this.rotv[i] * dt;
       const age = 1 - this.life[i] / this.max[i];
-      const a = Math.min(1, age / 0.12, (1 - age) / 0.3);
+      const a = Math.min(1, age / 0.08, (1 - age) / 0.3);
+      // pop in with a little overshoot, then shrink toward the end of life
+      const pe = Math.min(1, age / 0.09), pop = 1 + 2.2 * Math.pow(pe - 1, 3) + 1.2 * Math.pow(pe - 1, 2);
+      const sz = this.size[i] * pop * (1 - look.shrink * age * age);
       this.aPos.array.set([this.p[i3], this.p[i3 + 1], this.p[i3 + 2]], i3);
-      this.aSize.array[i * 2] = this.size[i] * asp; this.aSize.array[i * 2 + 1] = this.size[i];
+      this.aSize.array[i * 2] = sz * asp; this.aSize.array[i * 2 + 1] = sz;
       this.aFrame.array[i] = (this.frame[i] + (this.fps[i] ? age * this.max[i] * this.fps[i] : 0)) % atlas.frames;
       this.aAlpha.array[i] = Math.max(0, a); this.aRot.array[i] = this.rot[i];
-      this.aTint.array.set([this.tint[i3], this.tint[i3 + 1], this.tint[i3 + 2]], i3);
+      if (look.cool) { const k = age * age; this.aTint.array.set([this.tint[i3] * (1 - k + k * look.cool[0]), this.tint[i3 + 1] * (1 - k + k * look.cool[1]), this.tint[i3 + 2] * (1 - k + k * look.cool[2])], i3); }
+      else this.aTint.array.set([this.tint[i3], this.tint[i3 + 1], this.tint[i3 + 2]], i3);
     }
     for (const at of [this.aPos, this.aSize, this.aFrame, this.aAlpha, this.aRot, this.aTint]) at.needsUpdate = true;
     if (!alive) this.mesh.visible = false;
