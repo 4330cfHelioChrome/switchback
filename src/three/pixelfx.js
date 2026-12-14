@@ -18,6 +18,10 @@ const DEFS = {
   rain: { fw: 3, fh: 20, frames: 1 },
   ash: { fw: 10, fh: 10, frames: 4 },
   shard: { fw: 14, fh: 28, frames: 6 },
+  wisp: { fw: 14, fh: 22, frames: 6 },
+  bubble: { fw: 13, fh: 13, frames: 6 },
+  bat: { fw: 18, fh: 11, frames: 4 },
+  rune: { fw: 13, fh: 13, frames: 6 },
 };
 // per kind: soft glow halo strength + colour, twinkle amount, shrink over life, colour it cools toward
 export const LOOK = {
@@ -29,6 +33,10 @@ export const LOOK = {
   rain: { glow: 0, gc: [1, 1, 1], tw: 0, shrink: 0, cool: null },
   ash: { glow: 0.12, gc: [1, 0.5, 0.2], tw: 0, shrink: 0.3, cool: null },
   shard: { glow: 0.45, gc: [0.6, 0.9, 1], tw: 0.45, shrink: 0.25, cool: null },
+  wisp: { glow: 0.8, gc: [0.7, 1, 0.95], tw: 0.4, shrink: 0.5, cool: [0.6, 0.7, 1] },
+  bubble: { glow: 0.45, gc: [0.6, 1, 0.3], tw: 0.2, shrink: -0.4, cool: null },
+  bat: { glow: 0.0, gc: [1, 0.2, 0.2], tw: 0, shrink: 0, cool: null },
+  rune: { glow: 0.9, gc: [0.8, 0.5, 1], tw: 0.5, shrink: 0.3, cool: [0.6, 0.4, 1] },
 };
 
 function drawSnow(c, f) {
@@ -114,7 +122,45 @@ function drawShard(c, f) {
   }
   for (let y = tip; y < H - 7; y += 2) dot(c, Math.round(m - 1), y, '#ffffff');
 }
-const DRAW = { snow: drawSnow, ember: drawEmber, coin: drawCoin, spark: drawSpark, flame: drawFlame, rain: drawRain, ash: drawAsh, shard: drawShard };
+function drawWisp(c, f) { // ghostly flame-like wisp with a tail, flickering
+  const W = 14, H = 22;
+  for (let y = 0; y < H; y++) {
+    const t = y / (H - 1), half = t < 0.45 ? Math.sqrt(t / 0.45) * 5.5 : 5.5 * (1 - (t - 0.45) / 0.55) + 0.6;
+    const sway = Math.sin(t * 6 + f * 1.05) * t * 2.4;
+    for (let x = 0; x < W; x++) {
+      const d = Math.abs(x - 6.5 - sway) / Math.max(0.6, half); if (d > 1) continue;
+      const core = d + t * 0.6;
+      dot(c, x, y, core < 0.35 ? '#ffffff' : core < 0.65 ? '#d8fff4' : core < 0.95 ? '#8af0e0' : t > 0.6 ? '#4a8ac8' : '#5ad8c8');
+    }
+  }
+  if (f % 3 !== 2) { dot(c, 5, 5, '#1a3a48'); dot(c, 8, 5, '#1a3a48'); dot(c, 5, 6, '#1a3a48'); dot(c, 8, 6, '#1a3a48'); } // faint eyes, blinking
+}
+function drawBubble(c, f) { // toxic bubble; last two frames pop
+  const m = 6, r = f < 4 ? 4.6 + (f % 2) * 0.4 : 0;
+  if (f >= 4) { const k = f === 4 ? 3 : 5; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; dot(c, Math.round(m + Math.cos(a) * k), Math.round(m + Math.sin(a) * k), f === 4 ? '#d8ff6a' : '#8acc3a'); } return; }
+  for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) {
+    const d = Math.hypot(x - m, y - m); if (d > r + 0.5) continue;
+    dot(c, x, y, d > r - 0.6 ? '#b8ff4a' : d > r - 1.6 ? 'rgba(120,220,40,.75)' : 'rgba(80,180,30,.35)');
+  }
+  dot(c, m - 2, m - 2, '#ffffff'); dot(c, m - 1, m - 3, '#f0ffd0'); dot(c, m - 3, m - 1, '#f0ffd0');
+}
+function drawBat(c, f) { // silhouette with red eyes, 4-frame flap
+  const wing = [[0, -3], [0, -1], [0, 1], [0, -1]][f][1], m = 9;
+  for (let y = 3; y < 9; y++) for (let x = m - 2; x <= m + 2; x++) if (Math.hypot((x - m) * 1.2, y - 6) < 3) dot(c, x, y, '#1a0c14');
+  dot(c, m - 2, 3, '#1a0c14'); dot(c, m + 2, 3, '#1a0c14'); dot(c, m - 2, 2, '#1a0c14'); dot(c, m + 2, 2, '#1a0c14');
+  for (const sd of [-1, 1]) for (let i = 1; i <= 8; i++) {
+    const x = m + sd * (2 + i), yb = 5 + Math.round(wing * (i / 8)) + (i > 5 ? 1 : 0);
+    for (let k = 0; k < Math.max(1, 3 - Math.floor(i / 3)); k++) dot(c, x, yb + k, i % 3 === 0 && k > 0 ? '#3a1a28' : '#24101a');
+  }
+  dot(c, m - 1, 5, '#ff3a3a'); dot(c, m + 1, 5, '#ff3a3a');
+}
+function drawRune(c, f) { // glowing arcane glyph
+  const m = 6, R = mulberry(f * 19 + 4), col = '#e8d0ff', dim = '#9a6aff';
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; dot(c, Math.round(m + Math.cos(a) * 5.5), Math.round(m + Math.sin(a) * 5.5), dim); }
+  let x = m, y = 2; for (let k = 0; k < 9; k++) { dot(c, x, y, col); const d = Math.floor(R() * 4); x = Math.max(3, Math.min(9, x + [1, -1, 0, 0][d])); y = Math.max(2, Math.min(10, y + [0, 0, 1, 1][d])); }
+  dot(c, m, m, '#ffffff');
+}
+const DRAW = { wisp: drawWisp, bubble: drawBubble, bat: drawBat, rune: drawRune, snow: drawSnow, ember: drawEmber, coin: drawCoin, spark: drawSpark, flame: drawFlame, rain: drawRain, ash: drawAsh, shard: drawShard };
 
 export function makeAtlas(kind) {
   const d = DEFS[kind];
