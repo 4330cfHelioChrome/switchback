@@ -26,3 +26,12 @@ npm run build   # production build to dist/
 
 - 0.1.1: GitHub Pages deploy via Actions (.github/workflows/deploy.yml).
 - 0.1.0: New start from switchback-l2. Rules per RULES.md, local play vs 2-5 bots.
+
+## Roadmap (online, not built yet)
+
+Current scope: bot games only. Planned main screen:
+
+- **Play:** the current bot game.
+- **Create room:** room name, number of players, add to public list (yes/no). Creating a room gives an **invite code**; others join with it.
+- **Public room list:** rooms marked public are listed; anyone can join directly.
+- **Ongoing games:** every running game is listed, so others can **spectate**.
