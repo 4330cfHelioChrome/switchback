@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createGame, isPlayable, canDraw, playCard, change, drawCard, MIN_PLAYERS, MAX_PLAYERS, TURN_SECONDS } from './game/rules.js';
 import { botMove } from './game/bot.js';
 import { Scene3D } from './three/Scene3D.js';
+import { cardMeta } from './game/cardStyle.js';
 
 const HUMAN = 0;
 const BOT_DELAY_MS = 1200;
@@ -9,11 +10,11 @@ const BUSY_MS = 800;
 
 const AVATARS = [
   null,
-  { name: 'Mina', skin: 0xf1c9a5, hair: 0x2b1b14, style: 'long', shirt: 0xc0392b },
-  { name: 'Jun', skin: 0xd9a47a, hair: 0x161616, style: 'short', shirt: 0x2e86c1 },
-  { name: 'Rex', skin: 0x8d5a3b, hair: 0x0e0e0e, style: 'cap', shirt: 0x27ae60 },
-  { name: 'Ava', skin: 0xf6d9c0, hair: 0xc9822b, style: 'long', shirt: 0x8e44ad },
-  { name: 'Kai', skin: 0xb87b53, hair: 0x3a2a1a, style: 'short', shirt: 0xe67e22 },
+  { name: 'Mina', skin: 0xf1c9a5, hair: 0x2b1b14, style: 'long', shirt: 0xc0392b, outfit: 'jacket' },
+  { name: 'Jun', skin: 0xd9a47a, hair: 0x161616, style: 'short', shirt: 0x2e86c1, outfit: 'shirt', acc: 'glasses' },
+  { name: 'Rex', skin: 0x8d5a3b, hair: 0x0e0e0e, style: 'cap', shirt: 0x27ae60, outfit: 'hoodie' },
+  { name: 'Ava', skin: 0xf6d9c0, hair: 0xc9822b, style: 'long', shirt: 0x8e44ad, outfit: 'shirt', acc: 'glasses' },
+  { name: 'Kai', skin: 0xb87b53, hair: 0x3a2a1a, style: 'short', shirt: 0xe67e22, outfit: 'hoodie', acc: 'headphones' },
 ];
 const REPLIES = {
   1: ['Hi!', 'Nice move.', 'Not for long.', 'Hmm, tricky.', 'gl hf'],
@@ -32,7 +33,7 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [chat, setChat] = useState([]);
   const [chatText, setChatText] = useState('');
-  const [chatOpen, setChatOpen] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
   const [timeLeft, setTimeLeft] = useState(null);
   const chatEnd = useRef(null);
   const canvasRef = useRef(null);
@@ -41,6 +42,7 @@ export default function App() {
   const clickRef = useRef(() => {});
   const busyTimer = useRef(null);
   const toastTimer = useRef(null);
+  const extraDelay = useRef(0);
   const inGame = game !== null;
 
   const note = (text) => setLog((l) => [text, ...l].slice(0, 5));
@@ -60,6 +62,7 @@ export default function App() {
     });
     scene.reset(startedGame.current);
     sceneRef.current = scene;
+    if (location.search.includes('debug')) window.__scene = scene;
     return () => { scene.dispose(); sceneRef.current = null; };
   }, [inGame]);
 
@@ -120,9 +123,13 @@ export default function App() {
     setGame(next);
     sceneRef.current?.sync(next, event);
     note(text);
+    // rare cards play a longer animation, so everyone waits a little longer
+    const tier = event.type === 'play' ? cardMeta(event.card).tier : 0;
+    const extra = tier === 5 ? 2000 : tier === 4 ? 600 : 0;
+    extraDelay.current = extra;
     setBusy(true);
     clearTimeout(busyTimer.current);
-    busyTimer.current = setTimeout(() => setBusy(false), BUSY_MS);
+    busyTimer.current = setTimeout(() => setBusy(false), BUSY_MS + extra);
   }
 
   // Bots move automatically after a short delay.
@@ -137,7 +144,7 @@ export default function App() {
         action.type === 'play' ? `${who} played ${action.card}`
           : action.type === 'draw' ? `${who} drew a card` : `${who} changed direction`
       );
-    }, BOT_DELAY_MS);
+    }, BOT_DELAY_MS + extraDelay.current);
     return () => clearTimeout(t);
   }, [game]);
 
