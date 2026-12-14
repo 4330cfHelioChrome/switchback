@@ -46,6 +46,10 @@ At any time on your turn (even if you have a playable card), instead of playing 
 
 Restriction: **Draw 1 cannot be used on two of your own consecutive turns.** Turns are counted per player, only when it is that player's turn. Playing a card or using Change in between resets the restriction.
 
+### Turn timer
+
+You have **20 seconds** per turn. If you do nothing in time, **Change** is used automatically (the turn is skipped and the direction reverses). An automatic Change counts as a Change for the "no Draw 1 twice in a row" rule.
+
 ## Winning
 
 The first player to have 0 cards in hand wins.
