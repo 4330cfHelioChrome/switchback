@@ -100,7 +100,7 @@ export class Scene3D {
     this.renderer.shadowMap.autoUpdate = false; // refreshed every few frames (see tick)
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x111a16);
+    this.scene.background = new THREE.Color(0x2b3a48);
     this.camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 60);
     this.camera.position.set(0, 1.35, 4.7);
     this.camera.lookAt(0, -0.05, 0.3);
@@ -121,6 +121,7 @@ export class Scene3D {
     this.baseFov = 50;
     this.shakeAmp = 0;
     this.fovPunch = null;
+    this.sway = null;
     this.rainUntil = 0;
     this.sun = sun;
     this.sky = buildSky();
@@ -177,6 +178,7 @@ export class Scene3D {
   }
 
   resetState() {
+    this.showcase?.stop();
     // dispose previous game objects
     for (const o of [...(this.cards || [])]) this.scene.remove(o);
     for (const p of this.persons || []) if (p) this.scene.remove(p);
@@ -361,9 +363,14 @@ export class Scene3D {
       this.centerN = game.center;
       const tier = cardMeta(game.center).tier;
       const show = isShowcase(game.center);
-      const opts = show ? { dur: 1.8, arc: 1.6, spin: Math.PI * 3 } : tier === 5 ? { dur: 1.6, arc: 1.7, spin: Math.PI * 4 } : tier === 4 ? { dur: 1.0, arc: 1.2, spin: Math.PI * 2 } : { dur: FLY, arc: tier <= 1 ? 0.6 : 0.9 };
-      this.moveCard(mesh, new THREE.Vector3(0, 0.006 + this.under.length * 0.009 + 0.012, 0), this.upQ(rnd(-0.15, 0.15)), opts);
-      if (show) this.showcase.beginFollow(game.center, mesh, opts.dur); // camera chases the flying card
+      const opts = show ? { dur: 1.0, arc: 0.3, spin: Math.PI * 2 } : tier === 5 ? { dur: 1.6, arc: 1.7, spin: Math.PI * 4 } : tier === 4 ? { dur: 1.0, arc: 1.2, spin: Math.PI * 2 } : { dur: FLY, arc: tier === 0 ? 0.5 : 0.9 };
+      const centerPos = new THREE.Vector3(0, 0.006 + this.under.length * 0.009 + 0.012, 0), centerQ = this.upQ(rnd(-0.15, 0.15));
+      if (show) {
+        // the card floats up above the table, the camera circles it, then it slams down in the middle
+        mesh.userData.hold = true;
+        this.moveCard(mesh, new THREE.Vector3(0, 1.5, 0), mesh.quaternion.clone(), opts);
+        this.showcase.beginHover(game.center, mesh, centerPos, centerQ);
+      } else this.moveCard(mesh, centerPos, centerQ, opts);
     }
 
     // 2. human hand
@@ -403,13 +410,19 @@ export class Scene3D {
   // ---------- special effects when rare cards land ----------
   landFx(n) {
     const meta = cardMeta(n);
-    if (meta.tier < 3) return;
+    if (meta.tier < 1) return; // 40s-60s: nothing at all
     if (isShowcase(n) && this.showcase.play(n)) return; // 1-5 and 100-104 get their own cinematic
-    const c = hueColor(meta.hue, 0.6);
+    const c = hueColor(meta.hue, 0.6), t = this.clock.elapsedTime;
     const origin = new THREE.Vector3(0, 0, 0);
-    this.fx.ring(origin, c, { size: 2.2 });
-    if (meta.tier < 4) return;
+    // the further from 52/53, the stronger the camera move: tiny nudge -> sway -> push-in + shake
+    const amt = [0, 1.2, 2.5, 4, 6, 8][meta.tier];
+    this.fovPunch = { t0: t, dur: 0.35 + meta.tier * 0.08, amt };
+    if (meta.tier >= 2) this.sway = { t0: t, dur: 0.6 + meta.tier * 0.15, amp: 0.02 * meta.tier };
+    if (meta.tier >= 2) this.shakeAmp = Math.max(this.shakeAmp, 0.006 * meta.tier);
+    this.fx.ring(origin, c, { size: 1 + meta.tier * 0.5 });
+    if (meta.tier < 3) return;
     this.fx.ring(origin, c, { delay: 0.12, size: 3.2 });
+    if (meta.tier < 4) return;
     this.fx.light(origin, c);
     this.fx.pillar(origin, c, { dur: 1.1, height: 5 });
     this.shakeAmp = Math.max(this.shakeAmp, 0.035);
@@ -518,9 +531,9 @@ export class Scene3D {
         if (k < 0) continue;
         if (k >= 1) {
           m.position.copy(a.to); m.quaternion.copy(a.toQ); u.anim = null;
-          if (m === this.centerMesh && u.n) {
+          if (m === this.centerMesh && u.n && !u.hold) {
             const meta = cardMeta(u.n);
-            if (meta.tier >= 2) this.particles.emit(new THREE.Vector3(m.position.x, 0.08, m.position.z), 26 + meta.tier * 24, { color: hueColor(meta.hue), speed: 1.4 + meta.tier * 0.35, life: 0.9 + meta.tier * 0.12, spread: 1.4, up: 0.5 });
+            if (meta.tier >= 1) this.particles.emit(new THREE.Vector3(m.position.x, 0.08, m.position.z), meta.tier === 1 ? 10 : 26 + meta.tier * 24, { color: hueColor(meta.hue), speed: 1.4 + meta.tier * 0.35, life: 0.9 + meta.tier * 0.12, spread: 1.4, up: 0.5 });
             this.landFx(u.n);
           } else if (u.fresh) {
             u.fresh = false;
@@ -549,10 +562,10 @@ export class Scene3D {
         if (this.pointer.x > -2) {
           const c = this._v.copy(u.home).project(this.camera);
           const dx = this.pointer.x - c.x, dy = this.pointer.y - c.y;
-          const near = Math.max(0, 1 - Math.hypot(dx * this.camera.aspect, dy) / 0.35);
-          const w = near * near * (hov === m ? 1 : 0.5);
-          ty = THREE.MathUtils.clamp(dx * this.camera.aspect * 1.4, -1, 1) * 0.45 * w;
-          tx = THREE.MathUtils.clamp(-dy * 1.4, -1, 1) * 0.45 * w;
+          const near = Math.max(0, 1 - Math.hypot(dx * this.camera.aspect, dy) / 0.85);
+          const w = Math.pow(near, 1.4) * (hov === m ? 1 : 0.8);
+          ty = THREE.MathUtils.clamp(dx * this.camera.aspect * 1.4, -1, 1) * 1.0 * w;
+          tx = THREE.MathUtils.clamp(-dy * 1.4, -1, 1) * 1.0 * w;
         }
         u.tx = (u.tx || 0) + (tx - (u.tx || 0)) * Math.min(1, dt * 10);
         u.ty = (u.ty || 0) + (ty - (u.ty || 0)) * Math.min(1, dt * 10);
@@ -567,11 +580,15 @@ export class Scene3D {
 
     // camera: showcase owns it while playing; otherwise shake + fov punch (the hand stays on its own frame)
     const controlled = this.showcase.update(t, dt);
-    if (controlled) { /* showcase drives the camera */ } else if (this.shakeAmp > 0.0015) {
+    const swaying = !controlled && this.sway && t - this.sway.t0 < this.sway.dur;
+    if (controlled) { /* showcase drives the camera */ } else if (this.shakeAmp > 0.0015 || swaying) {
       const a = this.shakeAmp;
-      this.camera.position.set(this.handFrame.position.x + rnd(-a, a), this.handFrame.position.y + rnd(-a, a), this.handFrame.position.z + rnd(-a, a));
-      this.camera.quaternion.copy(this.handFrame.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rnd(-a, a) * 0.3)));
+      let sx = 0, yaw = 0;
+      if (swaying) { const k = (t - this.sway.t0) / this.sway.dur; sx = Math.sin(Math.PI * 2 * k) * Math.sin(Math.PI * k) * this.sway.amp * 6; yaw = -sx * 0.1; }
+      this.camera.position.set(this.handFrame.position.x + sx + rnd(-a, a), this.handFrame.position.y + rnd(-a, a), this.handFrame.position.z + rnd(-a, a));
+      this.camera.quaternion.copy(this.handFrame.quaternion).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rnd(-a, a) * 0.3)));
       this.shakeAmp *= Math.pow(0.04, dt);
+      if (!swaying) this.sway = null;
     } else if (this.shakeAmp !== 0) {
       this.shakeAmp = 0;
       this.camera.position.copy(this.handFrame.position); this.camera.quaternion.copy(this.handFrame.quaternion);
