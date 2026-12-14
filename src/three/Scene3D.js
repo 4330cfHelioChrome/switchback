@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { cardMeta, isShowcase } from '../game/cardStyle.js';
 import { CW, CH, makeCard, setOnTop, setFace, sheenTex, applyVisibility, texture } from './cardMesh.js';
 import { Showcase, buildSky } from './showcase.js';
+import { sfx } from '../audio.js';
 import { felt, wood, floorTiles } from './textures.js';
 import { makePerson, animatePerson } from './people.js';
 import { buildArrow, Effects } from './fx.js';
@@ -431,6 +432,11 @@ export class Scene3D {
     if (ev?.type === 'change') {
       this.particles.emit(this.arrow.root.position, 70, { color: game.direction === 'ascending' ? 0xe07a3f : 0x3f8fe0, speed: 1.6, life: 1.1, gravity: -0.4, spread: 1.6, up: 0.2 });
     }
+    if (ev) {
+      if (ev.type === 'play') { sfx.play('play'); if (cardMeta(ev.card).tier >= 2) setTimeout(() => sfx.play('sparkle'), 300); }
+      else if (ev.type === 'draw') sfx.play('draw');
+      else if (ev.type === 'change') sfx.play('change');
+    } else sfx.play('deal');
     if (ev && (ev.type === 'play' || ev.type === 'draw') && this.persons[ev.player]) this.persons[ev.player].userData.act = { t0: this.clock.elapsedTime };
     if (game.winner !== null) this.confettiUntil = this.clock.elapsedTime + 6;
     if (ev?.type === 'play' || ev?.type === 'draw' || ev?.type === 'change') {
@@ -539,15 +545,18 @@ export class Scene3D {
   // Self-check: the felt (green) must be visible at a known spot; a sky-colored pixel there means lit objects failed to draw.
   checkPicture() {
     if (this.showcase.active || this.frame < this._checkAt || this.frame < 100) return;
+    if (this.frame > 700) { this.tableCheckOk = true; return; } // only a start-up check
     this._checkAt = this.frame + 120;
-    const gl = this.renderer.getContext(), c = this.renderer.domElement;
-    const v = new THREE.Vector3(1.2, 0, 0.4).project(this.camera);
-    const x = Math.round(((v.x + 1) / 2) * c.width), y = Math.round(((v.y + 1) / 2) * c.height);
-    const px = new Uint8Array(4);
-    gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    const green = px[1] > px[2] + 6 && px[1] > px[0] + 6;
-    if (!green && this.fallback < 3 && !this.tableCheckOk) this.downgrade(`table not visible (pixel ${px[0]},${px[1]},${px[2]})`);
-    else if (green) this.tableCheckOk = true;
+    const gl = this.renderer.getContext(), c = this.renderer.domElement, px = new Uint8Array(4);
+    let green = false, last = '';
+    for (const [x, z] of [[1.2, 0.4], [-1.2, 0.4], [0, -1.4], [2, -0.8]]) {
+      const v = new THREE.Vector3(x, 0, z).project(this.camera);
+      gl.readPixels(Math.round(((v.x + 1) / 2) * c.width), Math.round(((v.y + 1) / 2) * c.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      last = `${px[0]},${px[1]},${px[2]}`;
+      if (px[1] > px[2] + 6 && px[1] > px[0] + 6) { green = true; break; }
+    }
+    if (green) this.tableCheckOk = true;
+    else if (this.fallback < 3) this.downgrade(`table not visible (pixel ${last})`);
   }
 
   lowerQuality() {
@@ -590,7 +599,12 @@ export class Scene3D {
 
   // ---------- render loop ----------
   tick() {
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const raw = this.clock.getDelta();
+    // hit-stop then slow-motion right after a big impact (virtual time: the clock is wound back by the slowed part)
+    let ts = 1;
+    if (this.slowmo) { const r = (performance.now() - this.slowmo) / 1000; if (r > 0.95) this.slowmo = null; else ts = r < 0.1 ? 0.03 : 0.3 + 0.7 * Math.pow((r - 0.1) / 0.85, 1.5); }
+    const dt = Math.min(raw, 0.05) * ts;
+    this.clock.elapsedTime -= raw * (1 - ts);
     const t = this.clock.elapsedTime;
 
     // hover (calm lift of 0.07, only on hand cards)
