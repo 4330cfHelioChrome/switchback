@@ -65,3 +65,6 @@ canvas.punch { animation: punch .5s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes punch { 0% { transform: scale(1.12); } 100% { transform: scale(1); } }
 .sound-btn { position: absolute; right: 12px; top: 12px; z-index: 5; }
 .special small, .special .rar { text-shadow: 0 2px 6px #000, 0 0 14px var(--c), 0 0 2px #000; }
+
+.whiteout { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 30; animation: whiteout 3.4s ease-in-out forwards; }
+@keyframes whiteout { 0% { opacity: 0; } 22% { opacity: 1; } 62% { opacity: 1; } 100% { opacity: 0; } }
