@@ -37,6 +37,7 @@ npm run build   # production build to dist/
 
 ## Changelog
 
+- 0.18.0: Ten more unique themes for cards 6-10 and 95-99: Deep Sea (6), Crystal Cave (7), Spirit Forest (8), Moonlight (9), Clockwork (10), Desert Sunset (95), Sakura (96), Synthwave (97), Royal (98), Matrix (99). Each has its own card art, its own shorter cinematic (own sky, weather, camera and sound) and a lighter impact than the ten extreme cards. Cards now carry live particles on their face (snowflakes, bubbles, fireflies, petals, sparks, code rain and so on per theme; other high-tier cards get a golden shimmer).
 - 0.17.0: Higher quality theme cards: painted at double resolution, with light glows, stars and bokeh, layered depth, a vignette, glossy sweep, grain and a rim light. All text is gone from the card art (only the numbers remain); the theme is told by the picture alone.
 - 0.16.0: The ten extreme cards now show their theme on the card face (`cardThemes.js`): ice snowflake (1), aurora (2), blizzard (3), glacier (4), shattered frost (5), gold coins (100), lightning (101), meteors (102), flames (103), supernova (104), each with a title ribbon.
 - 0.15.0: The card that ends the game now triggers its own cinematic after its landing effect: gold VICTORY with an orbiting camera, fireworks, confetti, light pillar, fanfare and vibration when you win; when a bot wins the camera pushes in on the winner with a blue "NAME WINS" banner. Your hand now slides out of the picture while any cinematic plays and slides back afterwards.
