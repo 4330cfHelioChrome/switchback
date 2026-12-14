@@ -5,7 +5,9 @@ import { cardMeta, isShowcase } from '../game/cardStyle.js';
 import { pfxUniforms, CW, CH, makeCard, setOnTop, setFace, sheenTex, applyVisibility, texture } from './cardMesh.js';
 import { Showcase, SHOWS, buildSky } from './showcase.js';
 import { sfx } from '../audio.js';
-import { felt, wood, floorTiles } from './textures.js';
+import { felt, wood } from './textures.js';
+import { buildRoom as buildLounge, seatProps } from './room.js';
+import { Post } from './post.js';
 import { makePerson, animatePerson } from './people.js';
 import { buildArrow, Effects } from './fx.js';
 
@@ -113,7 +115,7 @@ export class Scene3D {
       if (!this._fbBusy) { this._fbBusy = true; setTimeout(() => { this._fbBusy = false; this.downgrade('shader error'); }, 0); }
     };
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x2b3a48);
+    this.scene.background = new THREE.Color(0x1a1512);
     this.camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 100);
     this.camera.position.set(0, 1.35, 4.7);
     this.camera.lookAt(0, -0.05, 0.3);
@@ -121,9 +123,10 @@ export class Scene3D {
     // the hand has its own fixed camera so it stays put (and visible) while the main camera moves in cinematics
     this.handCam = new THREE.PerspectiveCamera(50, 1.6, 0.1, 100);
     this.handCam.layers.set(1);
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    this.scene.add(new THREE.HemisphereLight(0xdff0ff, 0x1a2a22, 0.9));
-    const sun = new THREE.DirectionalLight(0xfff3e0, 2.4);
+    this.scene.add(new THREE.AmbientLight(0xfff0e0, 0.55));
+    const fill = new THREE.PointLight(0xffc890, 10, 9, 1.5); fill.position.set(0, 2.6, -1.2); this.scene.add(fill);
+    this.scene.add(new THREE.HemisphereLight(0xffe8d0, 0x2a1810, 0.7));
+    const sun = new THREE.DirectionalLight(0xffe6c8, 1.9);
     sun.position.set(2.5, 7, 4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -176,14 +179,13 @@ export class Scene3D {
 
   buildRoom() {
     const std = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), std(0x6a7a72)); floor.material.map = floorTiles();
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -1.1; floor.receiveShadow = true; this.scene.add(floor);
+    this.lounge = buildLounge(this.scene, { tableR: TABLE_R });
     const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R, 0.2, 72), std(0x2f6b50, 0.95)); top.material.map = felt();
     top.position.y = -0.1; top.receiveShadow = true; this.scene.add(top);
     this.tableMat = top.material; this.tableBase = top.material.color.clone();
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R, 0.1, 14, 72), std(0x6a4a34, 0.5)); rim.material.map = wood(24, 1);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R, 0.11, 20, 128), std(0x6a4a34, 0.35)); rim.material.map = wood(24, 1);
     rim.rotation.x = Math.PI / 2; rim.castShadow = true; this.scene.add(rim);
-    const trimRing = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R - 0.25, 0.012, 6, 96), new THREE.MeshBasicMaterial({ color: 0xe8c36a }));
+    const trimRing = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R - 0.25, 0.014, 8, 128), new THREE.MeshStandardMaterial({ color: 0xe8c36a, metalness: 0.85, roughness: 0.3, emissive: 0x3a2a08 }));
     trimRing.rotation.x = Math.PI / 2; trimRing.position.y = 0.004; this.scene.add(trimRing);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 24), std(0x4a3a2c, 0.6)); leg.material.map = wood(4, 2);
     leg.position.y = -0.7; this.scene.add(leg);
@@ -199,6 +201,8 @@ export class Scene3D {
     // dispose previous game objects
     for (const o of [...(this.cards || [])]) this.scene.remove(o);
     for (const p of this.persons || []) if (p) this.scene.remove(p);
+    for (const p of this.seatProps || []) this.scene.remove(p);
+    this.seatProps = [];
     for (const l of this.labels) l.el.remove();
     this.labels = [];
     this.cards = new Set();
@@ -327,6 +331,7 @@ export class Scene3D {
       p.userData.index = i;
       this.scene.add(p);
       this.persons[i] = p;
+      const sp = seatProps(pos, th); this.scene.add(sp); this.seatProps.push(sp);
       this.addLabel(i);
       this.fans[i] = [];
     }
@@ -589,6 +594,7 @@ export class Scene3D {
     const p = this.canvas.parentElement;
     const w = p.clientWidth || 800, h = p.clientHeight || 600;
     this.renderer.setSize(w, h, false);
+    this.post?.setSize(w, h, this.dpr);
     pfxUniforms.uPx.value = (h * this.dpr) / (2 * Math.tan((this.baseFov * Math.PI) / 360));
     this.camera.aspect = w / h; this.handCam.aspect = w / h; this.handCam.updateProjectionMatrix();
     this.baseFov = w / h < 1 ? 62 : 50;
@@ -741,7 +747,10 @@ export class Scene3D {
     this.handOff += ((this.showcase.active ? 1 : 0) - this.handOff) * Math.min(1, raw * 7);
     this.handCam.position.copy(this.handFrame.position).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.handFrame.quaternion), this.handOff * 1.9);
     this.handCam.updateMatrixWorld(true);
-    this.renderer.render(this.scene, this.camera);
+    this.lounge.setOpen(Math.min(1, this.sky.mat.uniforms.uMix.value * 1.6)); this.lounge.update(t, dt);
+    const usePost = !this.safe && this.fallback === 0 && this.quality === 0 && !this.noPost;
+    if (usePost && !this.post) { try { this.post = new Post(this.renderer, this.scene, this.camera); this.resize(); } catch (e) { console.warn('post off', e); this.noPost = true; } }
+    if (usePost && this.post) this.post.render(t, dt, show); else this.renderer.render(this.scene, this.camera);
     const bg = this.scene.background; this.scene.background = null; // second pass must not repaint the background
     this.renderer.autoClear = false; this.renderer.clearDepth(); this.renderer.render(this.scene, this.handCam); this.renderer.autoClear = true;
     this.scene.background = bg;
@@ -770,6 +779,7 @@ export class Scene3D {
       o.geometry?.dispose?.();
       for (const m of [].concat(o.material || [])) { for (const v of Object.values(m)) if (v && v.isTexture) v.dispose(); m.dispose?.(); }
     });
+    this.post?.dispose();
     this.renderer.dispose();
   }
 }
