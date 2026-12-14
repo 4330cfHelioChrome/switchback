@@ -197,7 +197,7 @@ export class Scene3D {
   }
 
   resetState() {
-    this.showcase?.stop(); this.pendingVictory = null; this.selected = new Set();
+    this.showcase?.stop(); this.pendingVictory = null; this.vicWait = false; this.selected = new Set();
     // dispose previous game objects
     for (const o of [...(this.cards || [])]) this.scene.remove(o);
     for (const p of this.persons || []) if (p) this.scene.remove(p);
@@ -485,6 +485,9 @@ export class Scene3D {
     if (p) p.userData.hesitate = { t0: this.clock.elapsedTime, hard };
   }
 
+  // true while a card cinematic (hover, show or victory) owns the table
+  showBusy() { return this.showcase.active || this.pendingVictory != null || !!this.vicWait; }
+
   // cards picked for a combo stay lifted in the hand
   setSelected(nums) {
     this.selected = new Set(nums);
@@ -679,7 +682,8 @@ export class Scene3D {
             if (this.pendingVictory != null) { // the winning card: play the victory cinematic after its own effect
               const w = this.pendingVictory; this.pendingVictory = null;
               const wait = isShowcase(u.n) ? SHOWS[u.n].dur * 1000 + 250 : meta.tier >= 3 ? 1000 : 500;
-              setTimeout(() => { if (this.game?.winner === w) this.showcase.victory(w); }, wait);
+              this.vicWait = true;
+              setTimeout(() => { this.vicWait = false; if (this.game?.winner === w) this.showcase.victory(w); }, wait);
             }
           } else if (u.fresh) {
             u.fresh = false;
