@@ -48,3 +48,6 @@ button.primary { background: #e0a030; color: #111; font-weight: bold; margin-lef
 .loading { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #2b3a48, #121a22); color: #cfe0ea; font-size: 15px; letter-spacing: 0.04em; }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.18); border-top-color: #e8c36a; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.fbnote { position: absolute; left: 8px; bottom: 8px; font-size: 11px; opacity: 0.55; color: #cfe0ea; pointer-events: none; }
+.safe { font-size: 12px; opacity: 0.75; display: block; margin: 10px 0; }
