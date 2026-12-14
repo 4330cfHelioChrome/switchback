@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { cardMeta, isShowcase } from '../game/cardStyle.js';
 import { pfxUniforms, CW, CH, makeCard, setOnTop, setFace, sheenTex, applyVisibility, texture } from './cardMesh.js';
-import { Showcase, SHOWS, buildSky } from './showcase.js';
+import { Showcase, buildSky } from './showcase.js';
 import { sfx } from '../audio.js';
 import { felt, wood } from './textures.js';
 import { buildRoom as buildLounge, seatProps } from './room.js';
@@ -382,27 +382,34 @@ export class Scene3D {
         }
         this.layoutPile();
       }
-      let mesh = this.handMap.get(game.center);
-      if (mesh) { this.handMap.delete(game.center); setOnTop(mesh, false); }
-      else {
-        const p = ev?.player ?? 1;
-        const f = this.fans[p];
-        mesh = f && f.length ? f.pop() : this.newCardAt(0, this.deckPos(0), this.downQ());
-        setFace(mesh, game.center);
-        mesh.userData.role = 'front';
-      }
+      // the player's card for number n: from the human hand, or from the bot's fan
+      const take = (n) => {
+        let m = this.handMap.get(n);
+        if (m) { this.handMap.delete(n); setOnTop(m, false); return m; }
+        const f = this.fans[ev?.player ?? 1];
+        m = f && f.length ? f.pop() : this.newCardAt(0, this.deckPos(0), this.downQ());
+        setFace(m, n);
+        m.userData.role = 'front';
+        return m;
+      };
+      // a combo with cinematic cards: all its cards rise together and play one mixed cinematic
+      const group = ev?.type === 'play' && !ev.quick && ev.cards?.length > 1 && ev.cards.some(isShowcase) ? ev.cards : null;
+      const extras = group ? group.slice(0, -1).map(take) : [];
+      const mesh = take(game.center);
       this.centerMesh = mesh;
       this.centerN = game.center;
       const tier = cardMeta(game.center).tier;
-      const show = isShowcase(game.center) && !ev?.quick; // cards inside a combo never stop for a cinematic
+      const show = group ? true : isShowcase(game.center) && !ev?.quick;
       const opts = show ? { dur: 1.0, arc: 0.3, spin: Math.PI * 2 } : tier === 5 ? { dur: 1.6, arc: 1.7, spin: Math.PI * 4 } : tier === 4 ? { dur: 1.0, arc: 1.2, spin: Math.PI * 2 } : { dur: FLY, arc: tier === 0 ? 0.5 : 0.9 };
-      const centerPos = new THREE.Vector3(0, 0.006 + this.under.length * 0.009 + 0.012, 0), centerQ = this.upQ(rnd(-0.15, 0.15));
+      const centerPos = new THREE.Vector3(0, 0.006 + (this.under.length + extras.length) * 0.009 + 0.012, 0), centerQ = this.upQ(rnd(-0.15, 0.15));
       if (show) {
         // the card floats up above the table, the camera circles it, then it slams down in the middle
         mesh.userData.hold = true;
         const hp = new THREE.Vector3(0, 1.5, 0), faceQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(this.camera.position, hp, new THREE.Vector3(0, 1, 0)));
         this.moveCard(mesh, hp, faceQ, opts); // rises while turning smoothly to face the viewer
-        this.showcase.beginHover(game.center, mesh, centerPos, centerQ);
+        extras.forEach((m, i) => { m.userData.hold = true; this.moveCard(m, hp, faceQ, { ...opts, delay: 0.05 * (extras.length - i) }); });
+        const toPile = (m) => { const u = m.userData; u.jx = rnd(-0.14, 0.14); u.jz = rnd(-0.1, 0.1); u.jr = rnd(-0.5, 0.5); this.under.push(m); };
+        this.showcase.beginHover(group || game.center, mesh, centerPos, centerQ, extras, toPile);
       } else this.moveCard(mesh, centerPos, centerQ, opts);
     }
 
@@ -497,6 +504,8 @@ export class Scene3D {
   landFx(n) {
     const meta = cardMeta(n);
     if (meta.tier < 1) return; // 40s-60s: nothing at all
+    const f = this.showcase.follow;
+    if (f && f.ns.length > 1 && f.ns.includes(n) && this.showcase.play(f.ns)) return; // a combo's mixed cinematic
     if (isShowcase(n) && this.showcase.play(n)) return; // 1-5 and 100-104 get their own cinematic
     const c = hueColor(meta.hue, 0.6), t = this.clock.elapsedTime;
     const origin = new THREE.Vector3(0, 0, 0);
@@ -681,7 +690,7 @@ export class Scene3D {
             this.landFx(u.n);
             if (this.pendingVictory != null) { // the winning card: play the victory cinematic after its own effect
               const w = this.pendingVictory; this.pendingVictory = null;
-              const wait = isShowcase(u.n) ? SHOWS[u.n].dur * 1000 + 250 : meta.tier >= 3 ? 1000 : 500;
+              const wait = this.showcase.cur ? this.showcase.cur.cfg.dur * 1000 + 250 : meta.tier >= 3 ? 1000 : 500;
               this.vicWait = true;
               setTimeout(() => { this.vicWait = false; if (this.game?.winner === w) this.showcase.victory(w); }, wait);
             }
