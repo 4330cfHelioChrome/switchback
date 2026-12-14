@@ -19,6 +19,8 @@ const DEFS = {
   ash: { fw: 10, fh: 10, frames: 4 },
   shard: { fw: 14, fh: 28, frames: 6 },
   wisp: { fw: 14, fh: 22, frames: 6 },
+  dust: { fw: 9, fh: 9, frames: 4 },
+  petal: { fw: 12, fh: 12, frames: 6 },
   bubble: { fw: 13, fh: 13, frames: 6 },
   bat: { fw: 18, fh: 11, frames: 4 },
   rune: { fw: 13, fh: 13, frames: 6 },
@@ -33,6 +35,8 @@ export const LOOK = {
   rain: { glow: 0, gc: [1, 1, 1], tw: 0, shrink: 0, cool: null },
   ash: { glow: 0.12, gc: [1, 0.5, 0.2], tw: 0, shrink: 0.3, cool: null },
   shard: { glow: 0.45, gc: [0.6, 0.9, 1], tw: 0.45, shrink: 0.25, cool: null },
+  dust: { glow: 0.3, gc: [1, 1, 1], tw: 0.3, shrink: 0.4, cool: null },
+  petal: { glow: 0.2, gc: [1, 0.8, 0.9], tw: 0, shrink: 0.2, cool: null },
   wisp: { glow: 0.8, gc: [0.7, 1, 0.95], tw: 0.4, shrink: 0.5, cool: [0.6, 0.7, 1] },
   bubble: { glow: 0.45, gc: [0.6, 1, 0.3], tw: 0.2, shrink: -0.4, cool: null },
   bat: { glow: 0.0, gc: [1, 0.2, 0.2], tw: 0, shrink: 0, cool: null },
@@ -160,7 +164,20 @@ function drawRune(c, f) { // glowing arcane glyph
   let x = m, y = 2; for (let k = 0; k < 9; k++) { dot(c, x, y, col); const d = Math.floor(R() * 4); x = Math.max(3, Math.min(9, x + [1, -1, 0, 0][d])); y = Math.max(2, Math.min(10, y + [0, 0, 1, 1][d])); }
   dot(c, m, m, '#ffffff');
 }
-const DRAW = { wisp: drawWisp, bubble: drawBubble, bat: drawBat, rune: drawRune, snow: drawSnow, ember: drawEmber, coin: drawCoin, spark: drawSpark, flame: drawFlame, rain: drawRain, ash: drawAsh, shard: drawShard };
+// light, soft grain: takes any tint (sand, frost, spores)
+function drawDust(c, f) { const R = mulberry(f * 17 + 3); for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const d = Math.hypot(x - 4, y - 4) + R() * 1.4; if (d < 3.9) dot(c, x, y, d < 1.4 ? '#ffffff' : d < 2.6 ? '#e8e8e8' : '#bdbdbd'); } }
+// a cherry petal tumbling: the frames squash it as it turns
+function drawPetal(c, f) {
+  const sq = [1, 0.75, 0.4, 0.15, 0.4, 0.75][f];
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
+    const u = (x - 5.5) / (4.6 * sq + 0.6), v = (y - 6) / 5.2;
+    const r = u * u + v * v * (v < 0 ? 1.6 : 1); // rounder at the base, pointed at the tip
+    if (r > 1) continue;
+    const notch = v < -0.75 && Math.abs(u) < 0.25; if (notch) continue;
+    dot(c, x, y, r < 0.25 ? '#ffffff' : r < 0.6 ? '#f2f2f2' : x < 6 ? '#dcdcdc' : '#c8c8c8');
+  }
+}
+const DRAW = { dust: drawDust, petal: drawPetal, wisp: drawWisp, bubble: drawBubble, bat: drawBat, rune: drawRune, snow: drawSnow, ember: drawEmber, coin: drawCoin, spark: drawSpark, flame: drawFlame, rain: drawRain, ash: drawAsh, shard: drawShard };
 
 export function makeAtlas(kind) {
   const d = DEFS[kind];
