@@ -25,9 +25,13 @@ npm run build   # production build to dist/
 | `src/App.jsx` | React UI (menu, HUD, clicks). |
 | `src/three/Scene3D.js` | First-person three.js scene: table, people, cards, particles. |
 | `src/three/cardTexture.js` | Draws all 104 unique card faces. |
+| `src/three/cardMesh.js` | Rounded card mesh, shine and halo. |
+| `src/three/people.js` | 3D people (faces, arms, outfits). |
+| `src/three/fx.js` | Direction arrow and one-shot effects. |
 
 ## Changelog
 
+- 0.6.0: Rounded 3D cards, better 3D arrow (extruded, glowing, flowing chevrons), detailed people (faces, blinking, moods, jointed arms, outfits, accessories, shadows), tier 5 "mythic" cards (1, 2, 103, 104) and bigger glow/sparkle scaling toward the extremes. Playing a mythic card triggers a cinematic effect (spin, shockwaves, light pillar, fireworks, snow/embers, screen flash, title banner). Chat starts collapsed.
 - 0.5.0: Chat panel (bots reply; real player chat comes with online play) and a 20-second turn timer (automatic Change).
 - 0.4.0: First-person real 3D (three.js): you sit at the table, bots sit around it. Calmer hover, wider card spacing, hand wraps to extra rows, unplayable cards stay visible and show a reason when clicked. Ornate unique card art (shine sweep on rare cards), particles (motes, landing bursts, trails, confetti). Fixed clipped direction text and wrong number shown mid-draw.
 - 0.3.0: Favicon, 3D seated opponents, card design that gets bolder the further from 52/53 (tiers 0-4).
