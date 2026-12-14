@@ -197,7 +197,7 @@ export class Scene3D {
   }
 
   resetState() {
-    this.showcase?.stop(); this.pendingVictory = null;
+    this.showcase?.stop(); this.pendingVictory = null; this.selected = new Set();
     // dispose previous game objects
     for (const o of [...(this.cards || [])]) this.scene.remove(o);
     for (const p of this.persons || []) if (p) this.scene.remove(p);
@@ -394,7 +394,7 @@ export class Scene3D {
       this.centerMesh = mesh;
       this.centerN = game.center;
       const tier = cardMeta(game.center).tier;
-      const show = isShowcase(game.center);
+      const show = isShowcase(game.center) && !ev?.quick; // cards inside a combo never stop for a cinematic
       const opts = show ? { dur: 1.0, arc: 0.3, spin: Math.PI * 2 } : tier === 5 ? { dur: 1.6, arc: 1.7, spin: Math.PI * 4 } : tier === 4 ? { dur: 1.0, arc: 1.2, spin: Math.PI * 2 } : { dur: FLY, arc: tier === 0 ? 0.5 : 0.9 };
       const centerPos = new THREE.Vector3(0, 0.006 + this.under.length * 0.009 + 0.012, 0), centerQ = this.upQ(rnd(-0.15, 0.15));
       if (show) {
@@ -444,10 +444,50 @@ export class Scene3D {
     } else sfx.play('deal');
     if (ev && (ev.type === 'play' || ev.type === 'draw') && this.persons[ev.player]) this.persons[ev.player].userData.act = { t0: this.clock.elapsedTime };
     if (game.winner !== null) { this.confettiUntil = this.clock.elapsedTime + 6; if (ev?.type === 'play') this.pendingVictory = game.winner; }
-    if (ev?.type === 'play' || ev?.type === 'draw' || ev?.type === 'change') {
-      this.bubble(ev.player, ev.type === 'play' ? `${ev.card}!` : ev.type === 'draw' ? '+1' : '⇅');
+    if (ev && this.persons[ev.player]) this.persons[ev.player].userData.hesitate = null;
+    if ((ev?.type === 'play' && !ev.quick) || ev?.type === 'draw' || ev?.type === 'change') {
+      const n = ev.cards?.length || 1;
+      this.bubble(ev.player, ev.type === 'play' ? (n > 1 ? `${ev.cards[0]}→${ev.card}!` : `${ev.card}!`) : ev.type === 'draw' ? '+1' : '⇅');
     }
+    if (ev?.type === 'play' && !ev.quick) this.bonusFx(ev);
+    if (ev?.type === 'draw') this.emote(ev.player, 'annoyed', 1.3);
     void old;
+  }
+
+  // ---------- combo / chain / reverse: the bigger the play, the bigger the effect ----------
+  bonusFx(ev) {
+    const combo = ev.cards?.length || 1, chain = ev.chain || 1;
+    const power = (combo - 1) + (chain - 1) * 0.7 + (ev.reverse ? 1.2 : 0);
+    if (power <= 0) return;
+    const at = new THREE.Vector3(0, 0.1, 0);
+    const col = ev.reverse ? 0xff4ad2 : combo > 1 ? 0x4ad8ff : 0xffb43a;
+    setTimeout(() => {
+      this.particles.emit(at, Math.min(260, 40 + power * 45), { color: col, hueJitter: 0.12, speed: 1.2 + power * 0.3, life: 1 + power * 0.1, spread: 1.6, up: 0.7 });
+      for (let i = 0; i < Math.min(4, 1 + Math.floor(power)); i++) this.fx.ring(at, i % 2 ? 0xffffff : col, { size: 1.6 + i * 1.1, dur: 0.9, delay: i * 0.1 });
+      this.shakeAmp = Math.max(this.shakeAmp, Math.min(0.06, 0.012 * power));
+      sfx.play('sparkle');
+    }, 380);
+    // reactions: the player cheers on a big play, the others are taken aback
+    if (power >= 1.5) {
+      this.emote(ev.player, 'excited', 1.8);
+      for (const p of this.persons) if (p && p.userData.index !== ev.player && Math.random() < 0.7) this.emote(p.userData.index, 'surprised', 0.9 + Math.random() * 0.5);
+    }
+  }
+
+  emote(player, kind, secs) {
+    const p = this.persons[player];
+    if (p) p.userData.emote = { kind, until: this.clock.elapsedTime + secs };
+  }
+
+  // a bot is making up its mind: hard (0..1) = how torn it is
+  think(player, hard) {
+    const p = this.persons[player];
+    if (p) p.userData.hesitate = { t0: this.clock.elapsedTime, hard };
+  }
+
+  // cards picked for a combo stay lifted in the hand
+  setSelected(nums) {
+    this.selected = new Set(nums);
   }
 
   // ---------- special effects when rare cards land ----------
@@ -500,7 +540,8 @@ export class Scene3D {
       const i = p.userData.index;
       const fewest = Math.min(...g.hands.map((h) => h.length));
       p.userData.active = g.turn === i && g.winner === null;
-      p.userData.mood = g.winner === i ? 'happy' : g.winner !== null ? 'sad' : p.userData.active ? 'think' : g.hands[i].length === fewest ? 'smug' : 'calm';
+      const danger = g.hands.some((h, k) => k !== i && h.length <= 2) && g.hands[i].length > 5; // someone else is about to win
+      p.userData.mood = g.winner === i ? 'happy' : g.winner !== null ? 'sad' : p.userData.active ? 'think' : danger ? 'worried' : g.hands[i].length === fewest ? 'smug' : 'calm';
     }
     this.arrow.setDirection(g.direction === 'ascending');
   }
@@ -660,7 +701,7 @@ export class Scene3D {
         u.halo.material.color.setHSL(u.haloHue, 1, (0.16 + 0.2 * pulse) * (u.haloBase || 0.6));
       }
       if (this.handMap.get(u.n) === m && !u.anim) {
-        u.lift += ((hov === m ? 0.07 : 0) - u.lift) * Math.min(1, dt * 9);
+        u.lift += (Math.max(this.selected?.has(u.n) ? 0.16 : 0, hov === m ? 0.07 : 0) - u.lift) * Math.min(1, dt * 9);
         m.position.copy(u.home).addScaledVector(up, u.lift).addScaledVector(fwd, u.lift * 0.3);
         // face the mouse when it is near: the closer, the more the card turns toward it
         let tx = 0, ty = 0;
