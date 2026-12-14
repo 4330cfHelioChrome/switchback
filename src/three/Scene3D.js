@@ -360,8 +360,10 @@ export class Scene3D {
       this.centerMesh = mesh;
       this.centerN = game.center;
       const tier = cardMeta(game.center).tier;
-      const opts = tier === 5 ? { dur: 1.6, arc: 1.7, spin: Math.PI * 4 } : tier === 4 ? { dur: 1.0, arc: 1.2, spin: Math.PI * 2 } : { dur: FLY, arc: 0.9 };
+      const show = isShowcase(game.center);
+      const opts = show ? { dur: 1.8, arc: 1.6, spin: Math.PI * 3 } : tier === 5 ? { dur: 1.6, arc: 1.7, spin: Math.PI * 4 } : tier === 4 ? { dur: 1.0, arc: 1.2, spin: Math.PI * 2 } : { dur: FLY, arc: tier <= 1 ? 0.6 : 0.9 };
       this.moveCard(mesh, new THREE.Vector3(0, 0.006 + this.under.length * 0.009 + 0.012, 0), this.upQ(rnd(-0.15, 0.15)), opts);
+      if (show) this.showcase.beginFollow(game.center, mesh, opts.dur); // camera chases the flying card
     }
 
     // 2. human hand
@@ -518,11 +520,11 @@ export class Scene3D {
           m.position.copy(a.to); m.quaternion.copy(a.toQ); u.anim = null;
           if (m === this.centerMesh && u.n) {
             const meta = cardMeta(u.n);
-            this.particles.emit(new THREE.Vector3(m.position.x, 0.08, m.position.z), 26 + meta.tier * 24, { color: hueColor(meta.hue), speed: 1.4 + meta.tier * 0.35, life: 0.9 + meta.tier * 0.12, spread: 1.4, up: 0.5 });
+            if (meta.tier >= 2) this.particles.emit(new THREE.Vector3(m.position.x, 0.08, m.position.z), 26 + meta.tier * 24, { color: hueColor(meta.hue), speed: 1.4 + meta.tier * 0.35, life: 0.9 + meta.tier * 0.12, spread: 1.4, up: 0.5 });
             this.landFx(u.n);
           } else if (u.fresh) {
             u.fresh = false;
-            this.particles.emit(m.position, 14, { color: 0xffd96a, speed: 0.8, life: 0.7, gravity: -0.6, spread: 0.6 });
+            if (cardMeta(u.n).tier >= 2) this.particles.emit(m.position, 14, { color: 0xffd96a, speed: 0.8, life: 0.7, gravity: -0.6, spread: 0.6 });
           }
         } else {
           const e = ease(k);
