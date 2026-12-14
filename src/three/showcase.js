@@ -127,8 +127,7 @@ export class Showcase {
     for (const f of Object.values(this.fields)) f.clear();
     const t0 = c.clock.elapsedTime;
     this.follow = { n, cfg, mesh, t0, hoverT: 2.6, dur: 2.9, released: false, centerPos, centerQ, cam: c.camera.position.clone(), look: V(0, -0.05, 0.3), nextRing: 0.9 };
-    this.followHidden = [];
-    for (const m of c.handMap.values()) { m.visible = false; this.followHidden.push(m); }
+    this.followHidden = []; // the hand stays visible (it has its own camera)
     const u = c.sky.mat.uniforms;
     u.uMode.value = cfg.sky; u.uA.value.copy(col(cfg.a)); u.uB.value.copy(col(cfg.b)); u.uC.value.copy(col(cfg.c));
   }
@@ -148,9 +147,14 @@ export class Showcase {
     if (!f.released && !mesh.userData.anim) {
       pos.set(0, 1.5 + Math.sin(el * 3) * 0.06, 0);
       mesh.scale.setScalar(1.25 + 0.06 * Math.sin(el * 5));
-      mesh.quaternion.copy(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.camera.position, pos, V(0, 1, 0))));
-      mesh.rotateZ(Math.sin(el * 2) * 0.12);
-    } else if (!f.released) mesh.scale.setScalar(1 + 0.25 * Math.min(1, el / 0.8));
+    }
+    if (!f.released) {
+      // turn toward the camera gradually (never a sudden snap)
+      const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.camera.position, mesh.position, V(0, 1, 0)));
+      face.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.sin(el * 2) * 0.12));
+      if (!mesh.userData.anim) mesh.quaternion.slerp(face, 1 - Math.exp(-dt * 4));
+      if (mesh.userData.anim) mesh.scale.setScalar(1 + 0.25 * Math.min(1, el / 0.8));
+    }
     // camera circles the card
     const push = f.released ? 0.55 : 1;
     const a = o.a0 + o.dir * o.rev * Math.PI * 2 * e;
@@ -196,7 +200,6 @@ export class Showcase {
     const sky = c.sky.mat.uniforms;
     sky.uMode.value = cfg.sky; sky.uA.value.copy(col(cfg.a)); sky.uB.value.copy(col(cfg.b)); sky.uC.value.copy(col(cfg.c));
     this.cur = { n, cfg, t0, objs: [], nextBolt: 0.4, nextMeteor: 0.3, hidden, start: fol };
-    for (const m of c.handMap.values()) { m.visible = false; if (!hidden.includes(m)) hidden.push(m); }
     for (const kind of cfg.objs) this.build(kind);
     this.banner(n, cfg);
     const sp = this.F('spark');
