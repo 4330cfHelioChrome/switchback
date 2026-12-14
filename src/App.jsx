@@ -44,6 +44,11 @@ export default function App() {
   const toastTimer = useRef(null);
   const extraDelay = useRef(0);
   const inGame = game !== null;
+  const [loading, setLoading] = useState(true);
+  const gameRef = useRef(null);
+  gameRef.current = game;
+  const busyRef = useRef(false);
+  busyRef.current = busy;
 
   const note = (text) => setLog((l) => [text, ...l].slice(0, 5));
   const say = (text) => {
@@ -55,10 +60,11 @@ export default function App() {
   // Create / destroy the 3D scene when a game starts or ends.
   const startedGame = useRef(null);
   useEffect(() => {
-    if (!inGame) return;
+    if (!inGame) { setLoading(true); return; }
     const scene = new Scene3D(canvasRef.current, overlayRef.current, {
       avatars: AVATARS,
       onCardClick: (n) => clickRef.current(n),
+      onReady: () => setLoading(false),
     });
     scene.reset(startedGame.current);
     sceneRef.current = scene;
@@ -106,12 +112,14 @@ export default function App() {
   // 20-second turn timer: no move in time means automatic Change.
   useEffect(() => {
     if (!game || game.winner !== null || game.turn !== HUMAN) { setTimeLeft(null); return; }
+    if (busyRef.current || loading) { setTimeLeft(TURN_SECONDS); return; } // the clock starts when animations are over
     const end = Date.now() + TURN_SECONDS * 1000;
     setTimeLeft(TURN_SECONDS);
     const id = setInterval(() => {
       const left = Math.ceil((end - Date.now()) / 1000);
       if (left <= 0) {
         clearInterval(id);
+        if (gameRef.current !== game) return; // a move already happened: never auto-change on a stale turn
         say("Time's up: automatic Change.");
         commit(change(game), { type: 'change', player: HUMAN }, 'You ran out of time: auto Change');
       } else setTimeLeft(left);
@@ -192,6 +200,7 @@ export default function App() {
     <main className="game">
       <div className="viewport">
         <canvas ref={canvasRef} />
+        {loading && <div className="loading"><div className="spinner" />Setting the table...</div>}
         <div className="overlay" ref={overlayRef} />
       </div>
 
