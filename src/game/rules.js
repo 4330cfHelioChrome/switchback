@@ -5,6 +5,7 @@ export const TOTAL_CARDS = 104;
 export const HAND_SIZES = { 3: 30, 4: 20, 5: 15, 6: 12 };
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 6;
+export const TURN_SECONDS = 20; // no move within this time = automatic Change
 
 export function shuffle(arr, rng = Math.random) {
   const a = [...arr];
