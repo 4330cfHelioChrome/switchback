@@ -1,0 +1,27 @@
+# SwitchBack
+
+Card game: empty your hand first. Currently local only (you vs bots). Online play comes later, after the game itself is polished. Rules: see [RULES.md](RULES.md).
+
+## Run
+
+Requires Node.js 18+.
+
+```bash
+npm install
+npm run dev     # open the printed URL
+npm test        # rules + bot tests
+npm run build   # production build to dist/
+```
+
+## Structure
+
+| Path | Purpose |
+| --- | --- |
+| `src/game/rules.js` | Pure game logic (setup, play, change, draw). No UI code, so a server can reuse it later. |
+| `src/game/bot.js` | Simple bot: plays the closest fitting card; else draws; else changes. |
+| `src/game/rules.test.js` | Tests (incl. 200 full bot games). |
+| `src/App.jsx` | React UI. |
+
+## Changelog
+
+- 0.1.0: New start from switchback-l2. Rules per RULES.md, local play vs 2-5 bots.
