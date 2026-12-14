@@ -188,12 +188,12 @@ function royal() {
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const sp = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.5, 6), gold); sp.position.set(Math.cos(a) * 0.6, 0.38, Math.sin(a) * 0.6); crown.add(sp);
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.075), emis(gemCols[i], 1.4)); gem.position.set(Math.cos(a) * 0.6, 0.68, Math.sin(a) * 0.6); crown.add(gem);
     const j = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), emis(gemCols[(i + 2) % 5], 1.2)); j.position.set(Math.cos(a + 0.6) * 0.6, 0, Math.sin(a + 0.6) * 0.6); crown.add(j); }
-  crown.position.y = 2.3; group.add(crown);
-  const light = new THREE.PointLight(0xffd070, 0, 12); light.position.set(0, 2.6, 0.5); group.add(light);
+  crown.position.y = 1.6; group.add(crown);
+  const light = new THREE.PointLight(0xffd070, 0, 12); light.position.set(0, 1.9, 1.2); group.add(light);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.035, 8, 80), emis(0xffd24a, 1.2)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.04; group.add(ring);
   const pil = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.6, 12), gold); p.position.set(Math.cos(a) * 3.3, 1.3, Math.sin(a) * 3.3); p.userData.d = i * 0.03; group.add(p); pil.push(p); }
   return { group, update(el, k, dt, out) {
-    const g = grow(k, out); crown.scale.setScalar(g * 1.6); crown.rotation.y = el * 1.1; crown.position.y = 2.3 + Math.sin(el * 2) * 0.12;
+    const g = grow(k, out); crown.scale.setScalar(g * 1.3); crown.rotation.y = el * 1.1; crown.position.y = 1.6 + Math.sin(el * 2) * 0.12;
     light.intensity = 40 * sm(0.04, 0.3, k) * out; ring.scale.setScalar(g); ring.material.emissiveIntensity = 0.8 + 0.5 * Math.sin(el * 4);
     for (const p of pil) p.scale.set(1, grow(k, out, p.userData.d), 1);
   } };
