@@ -1,13 +1,14 @@
 // Card look depends on distance from the middle (52/53):
-// tier 0 = plain (near the middle) ... tier 4 = loud and unique (1-6, 99-104).
+// tier 0 = calm (near the middle) ... tier 4 = wild (3-6, 99-102), tier 5 = mythic (1, 2, 103, 104).
 // Low side (1-52) is cool/blue, high side (53-104) is warm/red.
 export function cardMeta(n) {
   const side = n <= 52 ? 'low' : 'high';
   const t = Math.abs(n - 52.5) / 51.5; // 0 (middle) .. 1 (edge)
-  const tier = t < 0.22 ? 0 : t < 0.45 ? 1 : t < 0.7 ? 2 : t < 0.9 ? 3 : 4;
+  const tier = t < 0.22 ? 0 : t < 0.45 ? 1 : t < 0.7 ? 2 : t < 0.9 ? 3 : t < 0.975 ? 4 : 5;
   const hue = side === 'low' ? Math.round(215 - t * 25) : Math.round(38 - t * 38);
-  const glyph = ['', '', '✦', '★', side === 'low' ? '❄' : '♛'][tier];
-  return { side, tier, hue, glyph };
+  const crown = side === 'low' ? '❄' : '♛';
+  const glyph = ['', '', '✦', '★', crown, crown][tier];
+  return { side, tier, hue, glyph, t };
 }
 
 export function cardInnerHTML(n) {
