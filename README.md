@@ -30,6 +30,7 @@ npm run build   # production build to dist/
 | `src/three/fx.js` | Direction arrow and one-shot effects. |
 | `src/three/showcase.js` | Per-card cinematics for 1-5 and 100-104 (follow camera, landing camera, effects, sky). |
 | `src/three/pixelfx.js` | Pixel-art sprite particles (snow, embers, flames, coins, sparks, rain, ash, ice shards), generated at runtime. |
+| `src/three/themeprops.js` | 3D scenery for themes 6-10 and 95-99 (jellyfish, crystals, trees, moon, gears, dunes, sakura, neon grid, crown, code rain). |
 | `src/three/cardThemes.js` | Theme art painted on the faces of cards 1-5 and 100-104. |
 | `src/audio.js` | Synthesized sound effects (WebAudio). |
 | `src/three/textures.js` | Procedural canvas textures (felt, wood, fabric, ice, lava, coin). |
@@ -37,6 +38,7 @@ npm run build   # production build to dist/
 
 ## Changelog
 
+- 0.19.0: Themes 6-10 and 95-99 now have 3D scenery (`themeprops.js`: jellyfish and light shafts, glowing crystals, pine trees and mushrooms, moon with stars and clouds, spinning gears, dunes with cactus and tumbleweed, cherry trees, synthwave sun and neon grid, spinning crown, falling code), extra pixel particles and a themed pixel burst on landing.
 - 0.18.0: Ten more unique themes for cards 6-10 and 95-99: Deep Sea (6), Crystal Cave (7), Spirit Forest (8), Moonlight (9), Clockwork (10), Desert Sunset (95), Sakura (96), Synthwave (97), Royal (98), Matrix (99). Each has its own card art, its own shorter cinematic (own sky, weather, camera and sound) and a lighter impact than the ten extreme cards. Cards now carry live particles on their face (snowflakes, bubbles, fireflies, petals, sparks, code rain and so on per theme; other high-tier cards get a golden shimmer).
 - 0.17.0: Higher quality theme cards: painted at double resolution, with light glows, stars and bokeh, layered depth, a vignette, glossy sweep, grain and a rim light. All text is gone from the card art (only the numbers remain); the theme is told by the picture alone.
 - 0.16.0: The ten extreme cards now show their theme on the card face (`cardThemes.js`): ice snowflake (1), aurora (2), blizzard (3), glacier (4), shattered frost (5), gold coins (100), lightning (101), meteors (102), flames (103), supernova (104), each with a title ribbon.
