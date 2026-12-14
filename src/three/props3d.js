@@ -1,12 +1,14 @@
 // Procedural 3D props for the cinematics: ice crystals, frost glaze, aurora ribbons, storm clouds,
 // lightning tubes, meteor rocks, craters, a sun, lava rocks, and instanced gold coins.
 import * as THREE from 'three';
+import { frost, lava, coinFace } from './textures.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------- ice ----------
 const iceMat = new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x2a8fd0, emissiveIntensity: 0.55, roughness: 0.1, metalness: 0.15, transparent: true, opacity: 0.85, flatShading: true });
+iceMat.map = frost(); iceMat.bumpMap = frost(); iceMat.bumpScale = 1.5;
 function crystalGeo(r, h) {
   const prof = [new THREE.Vector2(0.001, 0), new THREE.Vector2(r, 0), new THREE.Vector2(r, h * 0.68), new THREE.Vector2(r * 0.55, h * 0.9), new THREE.Vector2(0.001, h)];
   return new THREE.LatheGeometry(prof, 6);
@@ -103,13 +105,14 @@ export function boltTube(from, to) {
 }
 
 // ---------- rocks / craters / lava ----------
+const lavaTex = lava;
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x3a2a24, emissive: 0xff5a1a, emissiveIntensity: 0.7, roughness: 0.9, flatShading: true });
 export function rock(size = 0.25, lava = 0.7) {
   const geo = new THREE.IcosahedronGeometry(size, 1);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) { const k = 0.75 + Math.random() * 0.5; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
   geo.computeVertexNormals();
-  const m = rockMat.clone(); m.emissiveIntensity = lava;
+  const m = rockMat.clone(); const lv = lavaTex(); m.map = lv.map; m.emissiveMap = lv.emissive; m.emissive.set(0xffffff); m.emissiveIntensity = lava;
   return new THREE.Mesh(geo, m);
 }
 export function crater() {
@@ -150,6 +153,7 @@ export class CoinShower {
     this.n = count;
     const geo = new THREE.CylinderGeometry(0.1, 0.1, 0.022, 20); geo.rotateX(Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({ color: 0xffcf3a, emissive: 0x7a5200, emissiveIntensity: 0.6, roughness: 0.28, metalness: 0.55 });
+    mat.map = coinFace();
     this.mesh = new THREE.InstancedMesh(geo, mat, count);
     this.mesh.frustumCulled = false; this.mesh.visible = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
