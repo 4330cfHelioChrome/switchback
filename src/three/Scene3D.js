@@ -2,7 +2,7 @@
 // You sit at the near edge of the table; bots sit around the far side.
 import * as THREE from 'three';
 import { cardMeta, isShowcase } from '../game/cardStyle.js';
-import { CW, CH, makeCard, setOnTop, setFace, sheenTex, applyVisibility, texture } from './cardMesh.js';
+import { pfxUniforms, CW, CH, makeCard, setOnTop, setFace, sheenTex, applyVisibility, texture } from './cardMesh.js';
 import { Showcase, SHOWS, buildSky } from './showcase.js';
 import { sfx } from '../audio.js';
 import { felt, wood, floorTiles } from './textures.js';
@@ -589,6 +589,7 @@ export class Scene3D {
     const p = this.canvas.parentElement;
     const w = p.clientWidth || 800, h = p.clientHeight || 600;
     this.renderer.setSize(w, h, false);
+    pfxUniforms.uPx.value = (h * this.dpr) / (2 * Math.tan((this.baseFov * Math.PI) / 360));
     this.camera.aspect = w / h; this.handCam.aspect = w / h; this.handCam.updateProjectionMatrix();
     this.baseFov = w / h < 1 ? 62 : 50;
     this.camera.fov = this.baseFov;
@@ -713,6 +714,7 @@ export class Scene3D {
     }
 
     // sheen sweep on rare cards
+    pfxUniforms.uTime.value = t;
     sheenTex.offset.x = (t * 0.22) % 1;
     sheenTex.offset.y = 0.2;
 
