@@ -2,7 +2,8 @@
 // custom camera move + custom effects + animated background sky, all per card.
 import * as THREE from 'three';
 import { PixelField } from './pixelfx.js';
-import { iceCluster, frostGlaze, auroraRibbon, stormClouds, boltTube, rock, crater, sunObject, CoinShower } from './props3d.js';
+import { sfx } from '../audio.js';
+import { crackDecal, iceCluster, frostGlaze, auroraRibbon, stormClouds, boltTube, rock, crater, sunObject, CoinShower } from './props3d.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -10,16 +11,16 @@ const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
 const col = (a) => new THREE.Color(a[0], a[1], a[2]);
 
 export const SHOWS = {
-  1: { title: 'ABSOLUTE ZERO', sub: 'the lowest of the low', css: '#7fd6ff', cam: 'dolly', orb: { r0: 3.2, r1: 1.5, h0: 2.6, h1: 1.0, rev: 0.55, dir: 1, a0: 0.6 }, trail: 'shard', sky: 5, a: [0.02, 0.08, 0.2], b: [0.45, 0.75, 0.95], c: [0.8, 0.95, 1], snow: 4, objs: ['ice', 'glaze'], tint: 0x8fd0ff, dur: 4.4 },
-  2: { title: 'DEEP FREEZE', sub: 'aurora over the ice', css: '#9fb8ff', cam: 'orbit', dir: 1, mode: 'dutch', orb: { r0: 2.0, r1: 1.6, h0: 1.3, h1: 1.6, rev: 1.1, dir: -1, a0: 1.6 }, trail: 'snow', sky: 1, a: [0.01, 0.03, 0.12], b: [0.04, 0.12, 0.3], c: [0.2, 1, 0.7], snow: 1.5, objs: ['ice', 'aurora'], tint: 0x8fb0ff, dur: 4.4 },
-  3: { title: 'BLIZZARD', sub: 'nothing can be seen', css: '#d8f2ff', cam: 'whip', dir: 1, mode: 'whip', orb: { r0: 1.2, r1: 2.2, h0: 1.6, h1: 0.8, rev: 1.6, dir: 1, a0: 0.2, roll: 0.2 }, trail: 'snow', sky: 5, a: [0.05, 0.1, 0.2], b: [0.6, 0.7, 0.85], c: [1, 1, 1], snow: 7, wind: 5, objs: [], tint: 0xcfe6ff, dur: 3.6 },
-  4: { title: 'GLACIER', sub: 'rising from below', css: '#7fe9ff', cam: 'crane', mode: 'rise', orb: { r0: 2.6, r1: 1.8, h0: 0.25, h1: 2.0, rev: 0.45, dir: 1, a0: 1.2 }, trail: 'shard', sky: 1, a: [0, 0.05, 0.1], b: [0.05, 0.22, 0.3], c: [0.3, 0.9, 1], snow: 1, objs: ['pillars', 'glaze'], tint: 0x7fe0ff, dur: 4.0 },
-  5: { title: 'FROSTBITE', sub: 'a bitter low', css: '#a8c8ff', cam: 'spiral', dir: 1, mode: 'topdown', orb: { r0: 1.8, r1: 1.0, h0: 3.4, h1: 1.9, rev: 0.9, dir: -1, a0: 0.8 }, trail: 'snow', sky: 5, a: [0.03, 0.06, 0.16], b: [0.35, 0.5, 0.8], c: [0.8, 0.9, 1], snow: 3, objs: ['orbitshards'], tint: 0x9fbfff, dur: 3.8 },
-  100: { title: 'GOLD RUSH', sub: 'a shower of fortune', css: '#ffd96a', cam: 'topdown', dir: -1, mode: 'dollyzoom', orb: { r0: 2.4, r1: 1.4, h0: 1.2, h1: 1.9, rev: 0.8, dir: 1, a0: 0 }, trail: 'coin', sky: 6, a: [0.12, 0.07, 0], b: [0.6, 0.4, 0.05], c: [1, 0.85, 0.3], objs: ['coins'], tint: 0xe8c36a, dur: 4.2 },
-  101: { title: 'THUNDERSTRIKE', sub: 'the sky answers', css: '#c8d4ff', cam: 'zoom', mode: 'handheld', orb: { r0: 2.8, r1: 2.0, h0: 0.3, h1: 0.5, rev: 0.35, dir: -1, a0: 0.5 }, trail: 'spark', sky: 3, a: [0.02, 0.02, 0.06], b: [0.1, 0.1, 0.22], c: [0.8, 0.8, 1], rain: 1, objs: ['storm', 'lightning', 'arcs'], tint: 0x6a78a8, dur: 4.2 },
-  102: { title: 'METEOR SHOWER', sub: 'stars fall on the table', css: '#ffb070', cam: 'dutch', dir: -1, mode: 'flyby', orb: { r0: 1.6, r1: 2.6, h0: 1.0, h1: 2.2, rev: 1.0, dir: 1, a0: 2 }, trail: 'flame', sky: 7, a: [0.08, 0.02, 0.04], b: [0.4, 0.12, 0.08], c: [1, 0.4, 0.1], ash: 1, objs: ['meteors'], tint: 0x8a4a3a, dur: 4.4 },
-  103: { title: 'INFERNO', sub: 'everything burns', css: '#ff8a3f', cam: 'low', dir: -1, mode: 'handheld', orb: { r0: 2.2, r1: 1.4, h0: 0.4, h1: 1.1, rev: 0.7, dir: -1, a0: 1 }, trail: 'flame', sky: 4, a: [0.1, 0.01, 0], b: [0.55, 0.12, 0.02], c: [1, 0.5, 0.1], embers: 1, ash: 0.6, objs: ['fire'], tint: 0xb85a30, dur: 4.4 },
-  104: { title: 'SUPERNOVA', sub: 'the highest of the high', css: '#ffb347', cam: 'pull', mode: 'pullback', orb: { r0: 3.0, r1: 1.2, h0: 1.8, h1: 1.2, rev: 1.3, dir: 1, a0: 0 }, trail: 'spark', sky: 2, a: [0.15, 0.03, 0.02], b: [0.7, 0.25, 0.1], c: [1, 0.8, 0.4], embers: 1, objs: ['nova'], tint: 0xd07a40, dur: 4.6 },
+  1: { snd: 'ice', rar: 'MYTHIC', title: 'ABSOLUTE ZERO', sub: 'the lowest of the low', css: '#7fd6ff', cam: 'dolly', orb: { r0: 3.2, r1: 1.5, h0: 2.6, h1: 1.0, rev: 0.55, dir: 1, a0: 0.6 }, trail: 'shard', sky: 5, a: [0.02, 0.08, 0.2], b: [0.45, 0.75, 0.95], c: [0.8, 0.95, 1], snow: 4, objs: ['ice', 'glaze'], tint: 0x8fd0ff, dur: 4.4 },
+  2: { snd: 'ice', rar: 'MYTHIC', title: 'DEEP FREEZE', sub: 'aurora over the ice', css: '#9fb8ff', cam: 'orbit', dir: 1, mode: 'dutch', orb: { r0: 2.0, r1: 1.6, h0: 1.3, h1: 1.6, rev: 1.1, dir: -1, a0: 1.6 }, trail: 'snow', sky: 1, a: [0.01, 0.03, 0.12], b: [0.04, 0.12, 0.3], c: [0.2, 1, 0.7], snow: 1.5, objs: ['ice', 'aurora'], tint: 0x8fb0ff, dur: 4.4 },
+  3: { snd: 'wind', rar: 'LEGENDARY', title: 'BLIZZARD', sub: 'nothing can be seen', css: '#d8f2ff', cam: 'whip', dir: 1, mode: 'whip', orb: { r0: 1.2, r1: 2.2, h0: 1.6, h1: 0.8, rev: 1.6, dir: 1, a0: 0.2, roll: 0.2 }, trail: 'snow', sky: 5, a: [0.05, 0.1, 0.2], b: [0.6, 0.7, 0.85], c: [1, 1, 1], snow: 7, wind: 5, objs: [], tint: 0xcfe6ff, dur: 3.6 },
+  4: { snd: 'ice', rar: 'LEGENDARY', title: 'GLACIER', sub: 'rising from below', css: '#7fe9ff', cam: 'crane', mode: 'rise', orb: { r0: 2.6, r1: 1.8, h0: 0.25, h1: 2.0, rev: 0.45, dir: 1, a0: 1.2 }, trail: 'shard', sky: 1, a: [0, 0.05, 0.1], b: [0.05, 0.22, 0.3], c: [0.3, 0.9, 1], snow: 1, objs: ['pillars', 'glaze'], tint: 0x7fe0ff, dur: 4.0 },
+  5: { snd: 'ice', rar: 'LEGENDARY', title: 'FROSTBITE', sub: 'a bitter low', css: '#a8c8ff', cam: 'spiral', dir: 1, mode: 'topdown', orb: { r0: 1.8, r1: 1.0, h0: 3.4, h1: 1.9, rev: 0.9, dir: -1, a0: 0.8 }, trail: 'snow', sky: 5, a: [0.03, 0.06, 0.16], b: [0.35, 0.5, 0.8], c: [0.8, 0.9, 1], snow: 3, objs: ['orbitshards'], tint: 0x9fbfff, dur: 3.8 },
+  100: { snd: 'gold', rar: 'LEGENDARY', title: 'GOLD RUSH', sub: 'a shower of fortune', css: '#ffd96a', cam: 'topdown', dir: -1, mode: 'dollyzoom', orb: { r0: 2.4, r1: 1.4, h0: 1.2, h1: 1.9, rev: 0.8, dir: 1, a0: 0 }, trail: 'coin', sky: 6, a: [0.12, 0.07, 0], b: [0.6, 0.4, 0.05], c: [1, 0.85, 0.3], objs: ['coins'], tint: 0xe8c36a, dur: 4.2 },
+  101: { snd: 'storm', rar: 'LEGENDARY', title: 'THUNDERSTRIKE', sub: 'the sky answers', css: '#c8d4ff', cam: 'zoom', mode: 'handheld', orb: { r0: 2.8, r1: 2.0, h0: 0.3, h1: 0.5, rev: 0.35, dir: -1, a0: 0.5 }, trail: 'spark', sky: 3, a: [0.02, 0.02, 0.06], b: [0.1, 0.1, 0.22], c: [0.8, 0.8, 1], rain: 1, objs: ['storm', 'lightning', 'arcs'], tint: 0x6a78a8, dur: 4.2 },
+  102: { snd: 'meteor', rar: 'LEGENDARY', title: 'METEOR SHOWER', sub: 'stars fall on the table', css: '#ffb070', cam: 'dutch', dir: -1, mode: 'flyby', orb: { r0: 1.6, r1: 2.6, h0: 1.0, h1: 2.2, rev: 1.0, dir: 1, a0: 2 }, trail: 'flame', sky: 7, a: [0.08, 0.02, 0.04], b: [0.4, 0.12, 0.08], c: [1, 0.4, 0.1], ash: 1, objs: ['meteors'], tint: 0x8a4a3a, dur: 4.4 },
+  103: { snd: 'fire', rar: 'MYTHIC', title: 'INFERNO', sub: 'everything burns', css: '#ff8a3f', cam: 'low', dir: -1, mode: 'handheld', orb: { r0: 2.2, r1: 1.4, h0: 0.4, h1: 1.1, rev: 0.7, dir: -1, a0: 1 }, trail: 'flame', sky: 4, a: [0.1, 0.01, 0], b: [0.55, 0.12, 0.02], c: [1, 0.5, 0.1], embers: 1, ash: 0.6, objs: ['fire'], tint: 0xb85a30, dur: 4.4 },
+  104: { snd: 'nova', rar: 'MYTHIC', title: 'SUPERNOVA', sub: 'the highest of the high', css: '#ffb347', cam: 'pull', mode: 'pullback', orb: { r0: 3.0, r1: 1.2, h0: 1.8, h1: 1.2, rev: 1.3, dir: 1, a0: 0 }, trail: 'spark', sky: 2, a: [0.15, 0.03, 0.02], b: [0.7, 0.25, 0.1], c: [1, 0.8, 0.4], embers: 1, objs: ['nova'], tint: 0xd07a40, dur: 4.6 },
 };
 
 for (const c of Object.values(SHOWS)) for (const k of ['a', 'b']) c[k] = c[k].map((v) => Math.min(1, v * 2 + 0.06)); // brighter: never a black screen
@@ -126,6 +127,7 @@ export class Showcase {
     this.stop();
     for (const f of Object.values(this.fields)) f.clear();
     const t0 = c.clock.elapsedTime;
+    sfx.rise(cfg.snd);
     this.follow = { n, cfg, mesh, t0, hoverT: 2.6, dur: 2.9, released: false, centerPos, centerQ, cam: c.camera.position.clone(), look: V(0, -0.05, 0.3), nextRing: 0.9 };
     this.followHidden = []; // the hand stays visible (it has its own camera)
     const u = c.sky.mat.uniforms;
@@ -207,8 +209,43 @@ export class Showcase {
     c.particles.emit(V(0, 0.1, 0), 140, { color: new THREE.Color(cfg.css), speed: 3, life: 1.5, spread: 2, up: 0.5 });
     c.fx.ring(V(), new THREE.Color(cfg.css), { size: 4, dur: 1.0 }); c.fx.ring(V(), 0xffffff, { size: 6.5, dur: 1.4, delay: 0.1 });
     c.fx.pillar(V(), new THREE.Color(cfg.css), { dur: 1.0, height: 6 }); c.fx.light(V(), new THREE.Color(cfg.css));
-    sky.uFlash.value = 1.2; c.shakeAmp = Math.max(c.shakeAmp, 0.13);
+    sky.uFlash.value = 1.6; c.shakeAmp = Math.max(c.shakeAmp, 0.22);
+    // --- maximum impact: hit-stop + slow-motion, sound, haptics, screen punch, speed lines, shockwaves, floor cracks ---
+    sfx.hit(cfg.snd); c.slowmo = performance.now();
+    try { navigator.vibrate?.([60, 30, 120]); } catch { /* optional */ }
+    this.impactOverlay(cfg);
+    for (let i = 0; i < 4; i++) c.fx.ring(V(), i % 2 ? 0xffffff : new THREE.Color(cfg.css), { size: 5 + i * 2.5, dur: 1.1 + i * 0.3, delay: i * 0.12 });
+    c.particles.emit(V(0, 0.1, 0), 260, { color: new THREE.Color(cfg.css), speed: 4.2, life: 1.8, spread: 2.4, up: 0.8 });
+    c.particles.emit(V(0, 0.1, 0), 120, { color: 0xffffff, speed: 5, life: 1.2, spread: 2.8, up: 0.5 });
+    const ck = crackDecal(cfg.css); c.scene.add(ck); this.cur.objs.push({ kind: 'crack', g: ck, parts: [ck] });
+    this.themeBurst(cfg);
     return true;
+  }
+
+  impactOverlay(cfg) {
+    const o = this.ctx.overlay;
+    const lines = document.createElement('div'); lines.className = 'impact-lines'; lines.style.setProperty('--c', cfg.css);
+    const vig = document.createElement('div'); vig.className = 'impact-vig'; vig.style.setProperty('--c', cfg.css);
+    o.append(lines, vig);
+    setTimeout(() => { lines.remove(); vig.remove(); }, 1400);
+    const cv = this.ctx.canvas; cv.classList.remove('punch'); void cv.offsetWidth; cv.classList.add('punch');
+    setTimeout(() => cv.classList.remove('punch'), 600);
+  }
+
+  // card-specific explosion at the moment of impact
+  themeBurst(cfg) {
+    const c = this.ctx, o = (k) => this.cur.objs.find((x) => x.kind === k);
+    const sp = this.F('spark'), F = this.F('flame'), S = this.F('shard'), sn = this.F('snow');
+    const radial = (n, fn) => { for (let i = 0; i < n; i++) fn(rnd(0, 6.28), rnd(1.2, 5)); };
+    switch (cfg.snd) {
+      case 'ice': radial(70, (a, s) => S.spawn({ pos: [0, 0.2, 0], vel: [Math.cos(a) * s, rnd(2, 5), Math.sin(a) * s], life: rnd(0.9, 1.6), size: rnd(0.3, 0.7), gravity: -5, rotv: rnd(-6, 6), bounce: 0.3 })); break;
+      case 'wind': radial(160, (a, s) => sn.spawn({ pos: [0, 0.3, 0], vel: [Math.cos(a) * s * 2, rnd(0.5, 3), Math.sin(a) * s * 2], life: rnd(1.5, 3), size: rnd(0.14, 0.3), drag: 0.6 })); break;
+      case 'gold': o('coins')?.coins.burst(70); radial(60, (a, s) => sp.spawn({ pos: [0, 0.3, 0], vel: [Math.cos(a) * s, rnd(1, 4), Math.sin(a) * s], life: rnd(0.6, 1.2), size: rnd(0.15, 0.3), gravity: -3, tint: [1, 0.9, 0.5] })); break;
+      case 'storm': for (let i = 0; i < 4; i++) this.bolt(); break;
+      case 'meteor': { const m = o('meteors'); if (m) for (let i = 0; i < 6; i++) this.meteor(m); break; }
+      case 'fire': radial(46, (a, s) => F.spawn({ pos: [Math.cos(a) * 0.4, 0.05, Math.sin(a) * 0.4], vel: [Math.cos(a) * s * 0.7, rnd(1.5, 4), Math.sin(a) * s * 0.7], life: rnd(0.7, 1.2), size: rnd(1, 1.9), fps: 6 })); break;
+      default: radial(80, (a, s) => sp.spawn({ pos: [0, 0.8, 0], vel: [Math.cos(a) * s * 1.4, rnd(0, 3), Math.sin(a) * s * 1.4], life: rnd(0.8, 1.6), size: rnd(0.15, 0.35), gravity: -1, drag: 0.4 }));
+    }
   }
 
   banner(n, cfg) {
@@ -217,7 +254,8 @@ export class Showcase {
     flash.className = 'screen-flash'; flash.style.background = cfg.css;
     const b = document.createElement('div');
     b.className = 'special'; b.style.setProperty('--c', cfg.css);
-    b.innerHTML = `<div>${cfg.title}</div><small>${n} · ${cfg.sub}</small>`;
+    const letters = [...cfg.title].map((ch, i) => `<span class="l" style="animation-delay:${i * 45}ms">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
+    b.innerHTML = `<div class="rar">${cfg.rar} · CARD ${n}</div><div>${letters}</div><small>${cfg.sub}</small>`;
     o.append(flash, b);
     setTimeout(() => { flash.remove(); b.remove(); }, 2800);
   }
@@ -345,7 +383,9 @@ export class Showcase {
   animate(o, k, el, dt, cfg, mix) {
     const c = this.ctx, out = 1 - sm(0.82, 0.98, k);
     const sp = () => this.F('spark'), em = () => this.F('ember');
-    if (o.kind === 'ice' || o.kind === 'pillars') {
+    if (o.kind === 'crack') {
+      o.parts[0].material.opacity = Math.max(0, 1 - k * 2.4);
+    } else if (o.kind === 'ice' || o.kind === 'pillars') {
       for (const m of o.parts) {
         const g = sm(0.05 + m.userData.delay, 0.3 + m.userData.delay, k) * out;
         const s = Math.max(0.001, g); m.scale.set(s, s, s);
@@ -418,6 +458,7 @@ export class Showcase {
     c.scene.add(g); this.bolts.push({ g, life: 0.28 });
     c.sky.mat.uniforms.uFlash.value = 1.2;
     c.shakeAmp = Math.max(c.shakeAmp, 0.05);
+    if (Math.random() < 0.6) sfx.play('zap');
     const sp = this.F('spark');
     for (let i = 0; i < 22; i++) { const a = rnd(0, 6.28), s = rnd(0.8, 2.8); sp.spawn({ pos: [x1, 0.06, z1], vel: [Math.cos(a) * s, rnd(0.8, 2.4), Math.sin(a) * s], life: rnd(0.4, 0.9), size: rnd(0.1, 0.22), gravity: -3, tint: [0.75, 0.85, 1] }); }
     c.fx.ring(V(x1, 0, z1), 0xbfd0ff, { size: 1.4, dur: 0.6 });
@@ -448,7 +489,7 @@ export class Showcase {
         F.spawn({ pos: [p.x, p.y, p.z], vel: [rnd(-0.2, 0.2), rnd(0.2, 0.6), rnd(-0.2, 0.2)], life: 0.5, size: rnd(0.4, 0.7), fps: 6 });
         E.spawn({ pos: [p.x, p.y, p.z], vel: [rnd(-0.5, 0.5), rnd(-0.3, 0.5), rnd(-0.5, 0.5)], life: 0.8, size: rnd(0.06, 0.12), gravity: -1 });
         if (k >= 1) {
-          m.hit = true; m.hitAt = m.t;
+          m.hit = true; m.hitAt = m.t; if (Math.random() < 0.5) sfx.play('boom');
           m.mesh.position.y = 0.06;
           const cr = crater(); cr.position.set(m.to.x, 0.02, m.to.z); const cs = rnd(0.7, 1.2); cr.scale.set(cs, cs, 1); o.g.add(cr);
           for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), s = rnd(1, 3.4); E.spawn({ pos: [m.to.x, 0.08, m.to.z], vel: [Math.cos(a) * s, rnd(1, 3.4), Math.sin(a) * s], life: rnd(0.7, 1.4), size: rnd(0.08, 0.16), gravity: -4, bounce: 0.4 }); }
