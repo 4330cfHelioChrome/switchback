@@ -124,3 +124,18 @@ function applyOrder(mesh) {
   if (u.sheen) u.sheen.renderOrder = R + 0.3;
   if (u.halo) u.halo.renderOrder = R - 0.5;
 }
+
+// Draw only the faces that can be seen (big draw-call saving with ~100 cards on screen).
+// role: 'front' (face up), 'back' (face down), or 'both'. Moving cards show both.
+export function applyVisibility(mesh) {
+  const u = mesh.userData;
+  const moving = !!u.anim;
+  const role = u.role || 'front';
+  const front = moving || role === 'front' || role === 'both';
+  const back = moving || role === 'back' || role === 'both';
+  u.frontMesh.visible = front;
+  u.backMesh.visible = back;
+  u.edge.visible = moving || !!u.onTop;
+  if (u.sheen) u.sheen.visible = front;
+  if (u.halo) u.halo.visible = front;
+}
