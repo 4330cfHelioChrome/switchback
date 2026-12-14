@@ -1,11 +1,12 @@
 // First-person 3D table. Imperative three.js scene driven by game state from App.jsx.
 // You sit at the near edge of the table; bots sit around the far side.
 import * as THREE from 'three';
-import { makeCardCanvas } from './cardTexture.js';
 import { cardMeta } from '../game/cardStyle.js';
+import { CW, CH, makeCard, setOnTop, setFace, sheenTex } from './cardMesh.js';
+import { makePerson, animatePerson } from './people.js';
+import { buildArrow, Effects } from './fx.js';
 
 const HUMAN = 0;
-const CW = 0.4, CH = 0.56; // hand card size (world units)
 const TABLE_R = 3.2;
 const SEAT_R = 3.8;
 const HAND_DIST = 2.3; // distance from camera to the hand plane
@@ -18,134 +19,9 @@ const qy = (a) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0));
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
-const texCache = new Map();
-function texture(n) {
-  if (!texCache.has(n)) {
-    const t = new THREE.CanvasTexture(makeCardCanvas(n));
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    texCache.set(n, t);
-  }
-  return texCache.get(n);
-}
-
-// Shared sweeping shine for rare cards (tier 3-4).
-const sheenCanvas = document.createElement('canvas');
-sheenCanvas.width = 128; sheenCanvas.height = 128;
-{
-  const c = sheenCanvas.getContext('2d');
-  const g = c.createLinearGradient(0, 0, 128, 128);
-  g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(0.65, 'rgba(255,255,255,0)');
-  c.fillStyle = g; c.fillRect(0, 0, 128, 128);
-}
-const sheenTex = new THREE.CanvasTexture(sheenCanvas);
-sheenTex.wrapS = sheenTex.wrapT = THREE.RepeatWrapping;
-sheenTex.repeat.set(0.45, 0.45);
-const sheenGeo = new THREE.PlaneGeometry(CW * 0.96, CH * 0.96);
-
-const cardGeo = new THREE.BoxGeometry(CW, CH, 0.008);
-const edgeMat = new THREE.MeshBasicMaterial({ color: 0xe9e6dc });
-
-function makeCard(n) {
-  const front = new THREE.MeshBasicMaterial({ map: texture(n || 0) });
-  const back = new THREE.MeshBasicMaterial({ map: texture(0) });
-  const edge = edgeMat.clone();
-  const mesh = new THREE.Mesh(cardGeo, [edge, edge, edge, edge, front, back]);
-  mesh.userData = { n, front, back, edge, anim: null, lift: 0 };
-  updateSheen(mesh);
-  return mesh;
-}
-// Hand cards are drawn on top of the table so the table rim never clips them.
-function setOnTop(mesh, on, order = 0) {
-  const u = mesh.userData;
-  for (const m of [u.front, u.back, u.edge]) m.depthTest = !on;
-  mesh.renderOrder = on ? 100 + order : 0;
-  if (u.sheen) { u.sheen.material.depthTest = !on; u.sheen.renderOrder = mesh.renderOrder + 1; }
-}
-function updateSheen(mesh) {
-  const u = mesh.userData;
-  const rare = u.n && cardMeta(u.n).tier >= 3;
-  if (rare && !u.sheen) {
-    u.sheen = new THREE.Mesh(sheenGeo, new THREE.MeshBasicMaterial({ map: sheenTex, transparent: false, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 }));
-    u.sheen.position.z = 0.0048;
-    mesh.add(u.sheen);
-  } else if (!rare && u.sheen) { mesh.remove(u.sheen); u.sheen = null; }
-}
-function setFace(mesh, n) {
-  mesh.userData.n = n;
-  mesh.userData.front.map = texture(n);
-  mesh.userData.front.needsUpdate = true;
-  updateSheen(mesh);
-}
-
-function limb(a, b, r, mat) {
-  const dir = new THREE.Vector3().subVectors(b, a);
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, dir.length(), 10), mat);
-  m.position.copy(a).addScaledVector(dir, 0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  return m;
-}
-
-function makePerson(av) {
-  const g = new THREE.Group();
-  const skin = new THREE.MeshLambertMaterial({ color: av.skin });
-  const shirt = new THREE.MeshLambertMaterial({ color: av.shirt });
-  const hair = new THREE.MeshLambertMaterial({ color: av.hair });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x23282b });
-  const body = new THREE.Group();
-  g.add(body);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.8, 0.4), shirt);
-  torso.position.set(0, 0.35, 0);
-  body.add(torso);
-  const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.72, 16), shirt);
-  shoulders.rotation.z = Math.PI / 2; shoulders.position.set(0, 0.72, 0);
-  body.add(shoulders);
-  body.add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.14, 10), skin).translateY(0.84));
-  // arms reach forward to the table
-  for (const s of [-1, 1]) {
-    const sh = new THREE.Vector3(s * 0.4, 0.68, 0);
-    const el = new THREE.Vector3(s * 0.42, 0.3, 0.3);
-    const hd = new THREE.Vector3(s * 0.27, 0.1, 0.58);
-    body.add(limb(sh, el, 0.075, shirt), limb(el, hd, 0.065, shirt));
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), skin);
-    hand.position.copy(hd); body.add(hand);
-  }
-  // legs + chair
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 0.7), dark); seat.position.set(0, -0.12, 0.1); body.add(seat);
-  const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.95, 0.08), dark); chairBack.position.set(0, 0.45, -0.3); body.add(chairBack);
-  for (const s of [-1, 1]) {
-    body.add(limb(new THREE.Vector3(s * 0.2, -0.05, 0.1), new THREE.Vector3(s * 0.2, -0.05, 0.62), 0.1, dark));
-    body.add(limb(new THREE.Vector3(s * 0.2, -0.05, 0.62), new THREE.Vector3(s * 0.2, -0.95, 0.66), 0.09, dark));
-  }
-  // head
-  const head = new THREE.Group();
-  head.position.set(0, 1.05, 0.02);
-  head.add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 16), skin));
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0x111111 });
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeM); e.position.set(s * 0.08, 0.02, 0.2); head.add(e); }
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.018, 0.02), new THREE.MeshBasicMaterial({ color: 0x7a2e2e }));
-  mouth.position.set(0, -0.09, 0.21); head.add(mouth);
-  if (av.style === 'cap') {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xc0392b }));
-    cap.position.y = 0.03; head.add(cap);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 0.2), new THREE.MeshLambertMaterial({ color: 0x8e2a20 }));
-    brim.position.set(0, 0.07, 0.26); head.add(brim);
-  } else {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
-    cap.position.y = 0.02; cap.rotation.x = -0.25; head.add(cap);
-    if (av.style === 'long') {
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.14), hair);
-      back.position.set(0, -0.12, -0.16); head.add(back);
-    }
-  }
-  body.add(head);
-  g.userData = { body, head, seed: Math.random() * 6, mood: 'calm', active: false };
-  return g;
-}
-
 // ---- particles: one pool of additive glowing points ----
 class Particles {
-  constructor(scene, size = 1200) {
+  constructor(scene, size = 2600) {
     this.n = size;
     this.pos = new Float32Array(size * 3);
     this.col = new Float32Array(size * 3);
@@ -213,17 +89,33 @@ export class Scene3D {
     this.onCardClick = onCardClick;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x111a16);
     this.camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 60);
     this.camera.position.set(0, 1.35, 4.7);
     this.camera.lookAt(0, -0.05, 0.3);
     this.camera.updateMatrixWorld(true);
-    this.scene.add(new THREE.AmbientLight(0xffffff, 1.0));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.2);
-    sun.position.set(2, 6, 3);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    this.scene.add(new THREE.HemisphereLight(0xdff0ff, 0x1a2a22, 0.9));
+    const sun = new THREE.DirectionalLight(0xfff3e0, 2.4);
+    sun.position.set(2.5, 7, 4);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 20 });
+    sun.shadow.bias = -0.0005;
     this.scene.add(sun);
+    this.handFrame = new THREE.Object3D();
+    this.handFrame.position.copy(this.camera.position);
+    this.handFrame.quaternion.copy(this.camera.quaternion);
+    this.handFrame.updateMatrixWorld(true);
+    this.baseFov = 50;
+    this.shakeAmp = 0;
+    this.fovPunch = null;
+    this.rainUntil = 0;
     this.buildRoom();
+    this.fx = new Effects(this.scene);
     this.particles = new Particles(this.scene);
     this.confettiUntil = 0;
     this.raycaster = new THREE.Raycaster();
@@ -249,26 +141,22 @@ export class Scene3D {
   }
 
   buildRoom() {
-    const flat = (c) => new THREE.MeshLambertMaterial({ color: c });
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), flat(0x16221c));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -1.1; this.scene.add(floor);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R, 0.2, 64), flat(0x2f6b50));
-    top.position.y = -0.1; this.scene.add(top);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R, 0.09, 12, 64), flat(0x4a3424));
-    rim.rotation.x = Math.PI / 2; this.scene.add(rim);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 20), flat(0x2a2018));
+    const std = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), std(0x16221c));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -1.1; floor.receiveShadow = true; this.scene.add(floor);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R, 0.2, 72), std(0x2f6b50, 0.95));
+    top.position.y = -0.1; top.receiveShadow = true; this.scene.add(top);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R, 0.1, 14, 72), std(0x4a3424, 0.5));
+    rim.rotation.x = Math.PI / 2; rim.castShadow = true; this.scene.add(rim);
+    const trimRing = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R - 0.25, 0.012, 6, 96), new THREE.MeshBasicMaterial({ color: 0xe8c36a }));
+    trimRing.rotation.x = Math.PI / 2; trimRing.position.y = 0.004; this.scene.add(trimRing);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 24), std(0x2a2018, 0.6));
     leg.position.y = -0.7; this.scene.add(leg);
-    // direction arrow floating on the table
-    this.arrow = new THREE.Group();
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 4), new THREE.MeshLambertMaterial({ color: 0xe07a3f }));
-    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.4, 0.16), cone.material);
-    stem.position.y = -0.45; cone.position.y = 0.1;
-    this.arrow.add(cone, stem);
-    this.arrow.position.set(1.3, 0.45, 1.1);
-    this.arrow.scale.setScalar(0.7);
-    this.arrowMat = cone.material;
-    this.arrowRot = 0;
-    this.scene.add(this.arrow);
+    // direction arrow
+    this.arrow = buildArrow();
+    this.arrow.root.position.set(1.7, 0.55, 0.3);
+    this.arrow.root.scale.setScalar(0.5);
+    this.scene.add(this.arrow.root);
   }
 
   resetState() {
@@ -292,11 +180,11 @@ export class Scene3D {
   add(mesh) { this.scene.add(mesh); this.cards.add(mesh); return mesh; }
   remove(mesh) { this.scene.remove(mesh); this.cards.delete(mesh); }
 
-  moveCard(mesh, pos, quat, { dur = FLY, delay = 0, arc = 0.6 } = {}) {
+  moveCard(mesh, pos, quat, { dur = FLY, delay = 0, arc = 0.6, spin = 0 } = {}) {
     mesh.userData.anim = {
       from: mesh.position.clone(), fromQ: mesh.quaternion.clone(),
       to: pos.clone(), toQ: quat.clone(),
-      start: this.clock.elapsedTime + delay, dur, arc,
+      start: this.clock.elapsedTime + delay, dur, arc, spin,
     };
     mesh.userData.home = pos.clone();
   }
@@ -321,9 +209,9 @@ export class Scene3D {
 
   // ---------- layout targets ----------
   handTargets(n) {
-    const cam = this.camera;
-    const vh = 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * HAND_DIST;
-    const vw = vh * cam.aspect;
+    const cam = this.handFrame;
+    const vh = 2 * Math.tan(THREE.MathUtils.degToRad(this.baseFov / 2)) * HAND_DIST;
+    const vw = vh * this.camera.aspect;
     const perRow = Math.max(5, Math.floor((vw * 0.94 - CW) / SPACING) + 1);
     const rows = Math.max(1, Math.ceil(n / perRow));
     const size = Math.ceil(n / rows);
@@ -450,7 +338,9 @@ export class Scene3D {
       }
       this.centerMesh = mesh;
       this.centerN = game.center;
-      this.moveCard(mesh, new THREE.Vector3(0, 0.006 + this.under.length * 0.009 + 0.012, 0), this.upQ(rnd(-0.15, 0.15)), { dur: FLY, arc: 0.9 });
+      const tier = cardMeta(game.center).tier;
+      const opts = tier === 5 ? { dur: 1.6, arc: 1.7, spin: Math.PI * 4 } : tier === 4 ? { dur: 1.0, arc: 1.2, spin: Math.PI * 2 } : { dur: FLY, arc: 0.9 };
+      this.moveCard(mesh, new THREE.Vector3(0, 0.006 + this.under.length * 0.009 + 0.012, 0), this.upQ(rnd(-0.15, 0.15)), opts);
     }
 
     // 2. human hand
@@ -477,13 +367,60 @@ export class Scene3D {
     this.syncDeck();
     this.updateTags();
     if (ev?.type === 'change') {
-      this.particles.emit(this.arrow.position, 70, { color: game.direction === 'ascending' ? 0xe07a3f : 0x3f8fe0, speed: 1.6, life: 1.1, gravity: -0.4, spread: 1.6, up: 0.2 });
+      this.particles.emit(this.arrow.root.position, 70, { color: game.direction === 'ascending' ? 0xe07a3f : 0x3f8fe0, speed: 1.6, life: 1.1, gravity: -0.4, spread: 1.6, up: 0.2 });
     }
+    if (ev && (ev.type === 'play' || ev.type === 'draw') && this.persons[ev.player]) this.persons[ev.player].userData.act = { t0: this.clock.elapsedTime };
     if (game.winner !== null) this.confettiUntil = this.clock.elapsedTime + 6;
     if (ev?.type === 'play' || ev?.type === 'draw' || ev?.type === 'change') {
       this.bubble(ev.player, ev.type === 'play' ? `${ev.card}!` : ev.type === 'draw' ? '+1' : '⇅');
     }
     void old;
+  }
+
+  // ---------- special effects when rare cards land ----------
+  landFx(n) {
+    const meta = cardMeta(n);
+    if (meta.tier < 3) return;
+    const c = hueColor(meta.hue, 0.6);
+    const origin = new THREE.Vector3(0, 0, 0);
+    this.fx.ring(origin, c, { size: 2.2 });
+    if (meta.tier < 4) return;
+    this.fx.ring(origin, c, { delay: 0.12, size: 3.2 });
+    this.fx.light(origin, c);
+    this.fx.pillar(origin, c, { dur: 1.1, height: 5 });
+    this.shakeAmp = Math.max(this.shakeAmp, 0.035);
+    if (meta.tier < 5) return;
+
+    // ---- mythic: 1, 2, 103, 104 ----
+    const low = meta.side === 'low';
+    const css = low ? '#7fd6ff' : '#ff8a3f';
+    const titles = { 1: 'ABSOLUTE ZERO', 2: 'DEEP FREEZE', 103: 'INFERNO', 104: 'SUPERNOVA' };
+    this.fx.ring(origin, 0xffffff, { delay: 0.28, size: 4.4, dur: 1.4 });
+    this.fx.ring(origin, c, { delay: 0.45, size: 5.4, dur: 1.6 });
+    this.fx.pillar(origin, c, { dur: 2.0, height: 9 });
+    this.fx.light(origin, c, { dur: 2.0, intensity: 60 });
+    this.shakeAmp = 0.16;
+    this.fovPunch = { t0: this.clock.elapsedTime, dur: 0.7, amt: 9 };
+    this.rainUntil = this.clock.elapsedTime + 3.8;
+    this.rain = { rise: !low, color: low ? 0xbfe9ff : 0xff9a4a };
+    for (let i = 0; i < 7; i++) {
+      setTimeout(() => {
+        if (!this.game) return;
+        const pos = new THREE.Vector3(rnd(-2.2, 2.2), rnd(1.2, 2.6), rnd(-1.8, 1.2));
+        this.particles.emit(pos, 140, { color: hueColor(meta.hue + rnd(-50, 50)), hueJitter: 0.12, speed: 2.4, life: 1.5, gravity: -1.1, spread: 1.6, up: 0.1 });
+        this.fx.ring(new THREE.Vector3(pos.x, 0, pos.z), c, { size: 1.2, dur: 0.7 });
+      }, 250 + i * 230);
+    }
+    const flash = document.createElement('div');
+    flash.className = 'screen-flash';
+    flash.style.background = css;
+    this.overlay.appendChild(flash);
+    const banner = document.createElement('div');
+    banner.className = 'special';
+    banner.style.setProperty('--c', css);
+    banner.innerHTML = `<div>${titles[n]}</div><small>${n} · ${low ? 'the lowest of the low' : 'the highest of the high'}</small>`;
+    this.overlay.appendChild(banner);
+    setTimeout(() => { flash.remove(); banner.remove(); }, 2600);
   }
 
   // ---------- labels (DOM overlay projected from 3D) ----------
@@ -515,8 +452,7 @@ export class Scene3D {
       p.userData.active = g.turn === i && g.winner === null;
       p.userData.mood = g.winner === i ? 'happy' : g.winner !== null ? 'sad' : p.userData.active ? 'think' : g.hands[i].length === fewest ? 'smug' : 'calm';
     }
-    this.targetArrow = g.direction === 'ascending' ? 0 : Math.PI;
-    this.arrowMat.color.set(g.direction === 'ascending' ? 0xe07a3f : 0x3f8fe0);
+    this.arrow.setDirection(g.direction === 'ascending');
   }
 
   bubble(player, text) {
@@ -542,7 +478,8 @@ export class Scene3D {
     const w = p.clientWidth || 800, h = p.clientHeight || 600;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = w / h < 1 ? 62 : 50;
+    this.baseFov = w / h < 1 ? 62 : 50;
+    this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
     if (this.game) this.layoutHand(false);
@@ -556,8 +493,8 @@ export class Scene3D {
     // hover (calm lift of 0.07, only on hand cards)
     const hov = this.pointer.x > -2 ? this.pick() : null;
     this.canvas.style.cursor = hov ? 'pointer' : 'default';
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.handFrame.quaternion);
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.handFrame.quaternion);
     for (const m of this.cards) {
       const u = m.userData;
       const a = u.anim;
@@ -568,7 +505,8 @@ export class Scene3D {
           m.position.copy(a.to); m.quaternion.copy(a.toQ); u.anim = null;
           if (m === this.centerMesh && u.n) {
             const meta = cardMeta(u.n);
-            this.particles.emit(new THREE.Vector3(m.position.x, 0.08, m.position.z), 26 + meta.tier * 18, { color: hueColor(meta.hue), speed: 1.4 + meta.tier * 0.3, life: 0.9, spread: 1.4, up: 0.5 });
+            this.particles.emit(new THREE.Vector3(m.position.x, 0.08, m.position.z), 26 + meta.tier * 24, { color: hueColor(meta.hue), speed: 1.4 + meta.tier * 0.35, life: 0.9 + meta.tier * 0.12, spread: 1.4, up: 0.5 });
+            this.landFx(u.n);
           } else if (u.fresh) {
             u.fresh = false;
             this.particles.emit(m.position, 14, { color: 0xffd96a, speed: 0.8, life: 0.7, gravity: -0.6, spread: 0.6 });
@@ -578,10 +516,15 @@ export class Scene3D {
           m.position.lerpVectors(a.from, a.to, e);
           m.position.y += Math.sin(Math.PI * e) * a.arc;
           m.quaternion.slerpQuaternions(a.fromQ, a.toQ, e);
+          if (a.spin) m.quaternion.premultiply(qy(a.spin * e));
           if (u.n && cardMeta(u.n).tier >= 3 && Math.random() < 0.8) {
-            this.particles.emit(m.position, 2, { color: hueColor(cardMeta(u.n).hue), speed: 0.35, life: 0.6, gravity: -0.3, spread: 0.5, up: 0.1 });
+            this.particles.emit(m.position, cardMeta(u.n).tier >= 5 ? 6 : 2, { color: hueColor(cardMeta(u.n).hue), speed: 0.35, life: 0.6, gravity: -0.3, spread: 0.5, up: 0.1 });
           }
         }
+      }
+      if (u.halo) {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 3 + u.n);
+        u.halo.material.color.setHSL(u.haloHue, 1, (0.16 + 0.2 * pulse) * (u.haloBase || 0.6));
       }
       if (this.handMap.get(u.n) === m && !u.anim) {
         u.lift += ((hov === m ? 0.07 : 0) - u.lift) * Math.min(1, dt * 9);
@@ -589,20 +532,34 @@ export class Scene3D {
       }
     }
 
-    // people: idle sway, lean when thinking, hop when happy
-    for (const p of this.persons) if (p) {
-      const d = p.userData;
-      d.head.rotation.y = Math.sin(t * 0.8 + d.seed) * 0.25;
-      d.head.rotation.x = d.mood === 'sad' ? 0.35 : Math.sin(t * 1.3 + d.seed) * 0.04;
-      const lean = d.active ? 0.2 : 0;
-      d.body.rotation.x += (lean - d.body.rotation.x) * Math.min(1, dt * 5);
-      p.position.y = d.mood === 'happy' ? Math.abs(Math.sin(t * 6)) * 0.2 : 0;
-    }
+    // people + arrow + effects
+    for (const p of this.persons) if (p) animatePerson(p, t, dt);
+    this.arrow.update(t, dt);
+    this.fx.update(dt);
 
-    // direction arrow
-    this.arrowRot += ((this.targetArrow ?? 0) - this.arrowRot) * Math.min(1, dt * 6);
-    this.arrow.rotation.z = this.arrowRot;
-    this.arrow.position.y = 0.45 + Math.sin(t * 2) * 0.04;
+    // camera shake + fov punch (the hand stays on its own frame so layouts never drift)
+    if (this.shakeAmp > 0.0015) {
+      const a = this.shakeAmp;
+      this.camera.position.set(this.handFrame.position.x + rnd(-a, a), this.handFrame.position.y + rnd(-a, a), this.handFrame.position.z + rnd(-a, a));
+      this.camera.quaternion.copy(this.handFrame.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rnd(-a, a) * 0.3)));
+      this.shakeAmp *= Math.pow(0.04, dt);
+    } else if (this.shakeAmp !== 0) {
+      this.shakeAmp = 0;
+      this.camera.position.copy(this.handFrame.position); this.camera.quaternion.copy(this.handFrame.quaternion);
+    }
+    if (this.fovPunch) {
+      const k = (t - this.fovPunch.t0) / this.fovPunch.dur;
+      this.camera.fov = this.baseFov - this.fovPunch.amt * Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
+      this.camera.updateProjectionMatrix();
+      if (k >= 1) { this.fovPunch = null; this.camera.fov = this.baseFov; this.camera.updateProjectionMatrix(); }
+    }
+    // snow / embers during mythic cards
+    if (t < this.rainUntil) {
+      for (let k = 0; k < 4; k++) {
+        const pos = new THREE.Vector3((Math.random() - 0.5) * 7, this.rain.rise ? 0.1 : 3.4, (Math.random() - 0.5) * 6);
+        this.particles.emit(pos, 1, { color: this.rain.color, hueJitter: 0.03, speed: 0.25, life: 3, gravity: this.rain.rise ? 0.5 : -0.25, spread: 0.6, up: this.rain.rise ? 0.8 : -0.3 });
+      }
+    }
 
     // sheen sweep on rare cards
     sheenTex.offset.x = (t * 0.22) % 1;
