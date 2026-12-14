@@ -1,6 +1,7 @@
 // Stylised 3D people: lathe torso, shaped head, blinking eyes, expressive brows and mouth,
 // jointed arms that reach for the cards, hair/hat/accessory variants, and a proper chair.
 import * as THREE from 'three';
+import { fabric } from './textures.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -60,8 +61,8 @@ function bake(group, exclude = []) {
 export function makePerson(av) {
   const g = new THREE.Group();
   const skin = std(av.skin, 0.6);
-  const shirt = std(av.shirt, 0.85);
-  const trim = std(shade(av.shirt, 0.55), 0.8);
+  const shirt = std(av.shirt, 0.85); shirt.map = fabric('knit');
+  const trim = std(shade(av.shirt, 0.55), 0.8); trim.map = fabric('knit');
   const hairM = std(av.hair, 0.55);
   const dark = std(0x23282b, 0.7);
   const white = std(0xf6f6f2, 0.4);
@@ -99,7 +100,7 @@ export function makePerson(av) {
   body.add(mesh(new THREE.BoxGeometry(0.9, 0.07, 0.1), dark, 0, 0.93, -0.33));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) body.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 8), dark, sx * 0.34, -0.6, 0.08 + sz * 0.3));
   // legs
-  const pants = std(0x2b3440, 0.85), shoe = std(0x16110e, 0.5);
+  const pants = std(0x2b3440, 0.85); pants.map = fabric('weave'); const shoe = std(0x16110e, 0.5);
   for (const s of [-1, 1]) {
     body.add(capsuleBetween(V(s * 0.19, -0.05, 0.05), V(s * 0.2, -0.05, 0.66), 0.1, pants));
     body.add(capsuleBetween(V(s * 0.2, -0.05, 0.66), V(s * 0.2, -0.92, 0.72), 0.085, pants));
