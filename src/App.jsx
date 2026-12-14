@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createGame, isPlayable, canDraw, playCard, change, drawCard, MIN_PLAYERS, MAX_PLAYERS, TURN_SECONDS } from './game/rules.js';
 import { botMove } from './game/bot.js';
 import { Scene3D } from './three/Scene3D.js';
-import { cardMeta } from './game/cardStyle.js';
+import { cardMeta, isShowcase } from './game/cardStyle.js';
 
 const HUMAN = 0;
 const BOT_DELAY_MS = 1200;
@@ -125,7 +125,7 @@ export default function App() {
     note(text);
     // rare cards play a longer animation, so everyone waits a little longer
     const tier = event.type === 'play' ? cardMeta(event.card).tier : 0;
-    const extra = tier === 5 ? 2000 : tier === 4 ? 600 : 0;
+    const extra = event.type === 'play' && isShowcase(event.card) ? 3800 : tier === 4 ? 600 : 0;
     extraDelay.current = extra;
     setBusy(true);
     clearTimeout(busyTimer.current);
