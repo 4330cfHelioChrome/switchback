@@ -1,6 +1,7 @@
 // Stylised 3D people: lathe torso, shaped head, blinking eyes, expressive brows and mouth,
 // jointed arms that reach for the cards, hair/hat/accessory variants, and a proper chair.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const std = (color, rough = 0.78, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
@@ -35,6 +36,25 @@ function buildArm(side, shirt, trim, skin) {
   arm.add(mesh(new THREE.CapsuleGeometry(0.016, 0.045, 4, 6), skin, hand.x - side * 0.07, hand.y, hand.z + 0.06));
   arm.userData.side = side;
   return arm;
+}
+
+// Merge a group's static child meshes (per material) into one mesh each: far fewer draw calls.
+function bake(group, exclude = []) {
+  const byMat = new Map();
+  for (const ch of [...group.children]) {
+    if (!ch.isMesh || exclude.includes(ch)) continue;
+    ch.updateMatrix();
+    const geo = ch.geometry.clone().applyMatrix4(ch.matrix);
+    const key = ch.material.uuid;
+    if (!byMat.has(key)) byMat.set(key, { mat: ch.material, geos: [] });
+    byMat.get(key).geos.push(geo);
+    group.remove(ch);
+  }
+  for (const { mat, geos } of byMat.values()) {
+    const merged = new THREE.Mesh(mergeGeometries(geos, false), mat);
+    merged.castShadow = true;
+    group.add(merged);
+  }
 }
 
 export function makePerson(av) {
@@ -130,9 +150,11 @@ export function makePerson(av) {
     const band = mesh(new THREE.TorusGeometry(0.245, 0.016, 8, 24, Math.PI), std(0x333333, 0.4, 0.5), 0, 0.02, 0); band.rotation.z = 0; head.add(band);
     for (const s of [-1, 1]) { const cup = mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.05, 16), std(0xe74c3c, 0.4), s * 0.245, 0, 0); cup.rotation.z = Math.PI / 2; head.add(cup); }
   }
+  bake(head, [...lids, ...brows, ...Object.values(mouths)]);
+  bake(armL); bake(armR);
   body.add(head);
-
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  bake(body);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.scale.setScalar(1.12);
   g.userData = { body, head, armL, armR, lids, brows, mouths, seed: Math.random() * 10, mood: 'calm', active: false, act: null };
   return g;
