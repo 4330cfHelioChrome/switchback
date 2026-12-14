@@ -10,17 +10,19 @@ const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
 const col = (a) => new THREE.Color(a[0], a[1], a[2]);
 
 export const SHOWS = {
-  1: { title: 'ABSOLUTE ZERO', sub: 'the lowest of the low', css: '#7fd6ff', cam: 'dolly', follow: 'chase', trail: 'shard', sky: 5, a: [0.02, 0.08, 0.2], b: [0.45, 0.75, 0.95], c: [0.8, 0.95, 1], snow: 4, objs: ['ice', 'glaze'], tint: 0x8fd0ff, dur: 4.4 },
-  2: { title: 'DEEP FREEZE', sub: 'aurora over the ice', css: '#9fb8ff', cam: 'orbit', dir: 1, follow: 'orbit', trail: 'snow', sky: 1, a: [0.01, 0.03, 0.12], b: [0.04, 0.12, 0.3], c: [0.2, 1, 0.7], snow: 1.5, objs: ['ice', 'aurora'], tint: 0x8fb0ff, dur: 4.4 },
-  3: { title: 'BLIZZARD', sub: 'nothing can be seen', css: '#d8f2ff', cam: 'whip', dir: 1, follow: 'rider', trail: 'snow', sky: 5, a: [0.05, 0.1, 0.2], b: [0.6, 0.7, 0.85], c: [1, 1, 1], snow: 7, wind: 5, objs: [], tint: 0xcfe6ff, dur: 3.6 },
-  4: { title: 'GLACIER', sub: 'rising from below', css: '#7fe9ff', cam: 'crane', follow: 'low', trail: 'shard', sky: 1, a: [0, 0.05, 0.1], b: [0.05, 0.22, 0.3], c: [0.3, 0.9, 1], snow: 1, objs: ['ice', 'aurora', 'glaze'], tint: 0x7fe0ff, dur: 4.0 },
-  5: { title: 'FROSTBITE', sub: 'a bitter low', css: '#a8c8ff', cam: 'low', dir: 1, follow: 'top', trail: 'snow', sky: 5, a: [0.03, 0.06, 0.16], b: [0.35, 0.5, 0.8], c: [0.8, 0.9, 1], snow: 3, objs: ['ice'], tint: 0x9fbfff, dur: 3.8 },
-  100: { title: 'GOLD RUSH', sub: 'a shower of fortune', css: '#ffd96a', cam: 'orbit', dir: -1, follow: 'chase', trail: 'coin', sky: 6, a: [0.12, 0.07, 0], b: [0.6, 0.4, 0.05], c: [1, 0.85, 0.3], objs: ['coins'], tint: 0xe8c36a, dur: 4.2 },
-  101: { title: 'THUNDERSTRIKE', sub: 'the sky answers', css: '#c8d4ff', cam: 'zoom', follow: 'top', trail: 'spark', sky: 3, a: [0.02, 0.02, 0.06], b: [0.1, 0.1, 0.22], c: [0.8, 0.8, 1], rain: 1, objs: ['storm', 'lightning'], tint: 0x6a78a8, dur: 4.2 },
-  102: { title: 'METEOR SHOWER', sub: 'stars fall on the table', css: '#ffb070', cam: 'whip', dir: -1, follow: 'rider', trail: 'flame', sky: 7, a: [0.08, 0.02, 0.04], b: [0.4, 0.12, 0.08], c: [1, 0.4, 0.1], ash: 1, objs: ['meteors'], tint: 0x8a4a3a, dur: 4.4 },
-  103: { title: 'INFERNO', sub: 'everything burns', css: '#ff8a3f', cam: 'low', dir: -1, follow: 'low', trail: 'flame', sky: 4, a: [0.1, 0.01, 0], b: [0.55, 0.12, 0.02], c: [1, 0.5, 0.1], embers: 1, ash: 0.6, objs: ['fire'], tint: 0xb85a30, dur: 4.4 },
-  104: { title: 'SUPERNOVA', sub: 'the highest of the high', css: '#ffb347', cam: 'pull', follow: 'orbit', trail: 'spark', sky: 2, a: [0.15, 0.03, 0.02], b: [0.7, 0.25, 0.1], c: [1, 0.8, 0.4], embers: 1, objs: ['nova'], tint: 0xd07a40, dur: 4.6 },
+  1: { title: 'ABSOLUTE ZERO', sub: 'the lowest of the low', css: '#7fd6ff', cam: 'dolly', orb: { r0: 3.2, r1: 1.5, h0: 2.6, h1: 1.0, rev: 0.55, dir: 1, a0: 0.6 }, trail: 'shard', sky: 5, a: [0.02, 0.08, 0.2], b: [0.45, 0.75, 0.95], c: [0.8, 0.95, 1], snow: 4, objs: ['ice', 'glaze'], tint: 0x8fd0ff, dur: 4.4 },
+  2: { title: 'DEEP FREEZE', sub: 'aurora over the ice', css: '#9fb8ff', cam: 'orbit', dir: 1, orb: { r0: 2.0, r1: 1.6, h0: 1.3, h1: 1.6, rev: 1.1, dir: -1, a0: 1.6 }, trail: 'snow', sky: 1, a: [0.01, 0.03, 0.12], b: [0.04, 0.12, 0.3], c: [0.2, 1, 0.7], snow: 1.5, objs: ['ice', 'aurora'], tint: 0x8fb0ff, dur: 4.4 },
+  3: { title: 'BLIZZARD', sub: 'nothing can be seen', css: '#d8f2ff', cam: 'whip', dir: 1, orb: { r0: 1.2, r1: 2.2, h0: 1.6, h1: 0.8, rev: 1.6, dir: 1, a0: 0.2, roll: 0.2 }, trail: 'snow', sky: 5, a: [0.05, 0.1, 0.2], b: [0.6, 0.7, 0.85], c: [1, 1, 1], snow: 7, wind: 5, objs: [], tint: 0xcfe6ff, dur: 3.6 },
+  4: { title: 'GLACIER', sub: 'rising from below', css: '#7fe9ff', cam: 'crane', orb: { r0: 2.6, r1: 1.8, h0: 0.25, h1: 2.0, rev: 0.45, dir: 1, a0: 1.2 }, trail: 'shard', sky: 1, a: [0, 0.05, 0.1], b: [0.05, 0.22, 0.3], c: [0.3, 0.9, 1], snow: 1, objs: ['pillars', 'glaze'], tint: 0x7fe0ff, dur: 4.0 },
+  5: { title: 'FROSTBITE', sub: 'a bitter low', css: '#a8c8ff', cam: 'low', dir: 1, orb: { r0: 1.8, r1: 1.0, h0: 3.4, h1: 1.9, rev: 0.9, dir: -1, a0: 0.8 }, trail: 'snow', sky: 5, a: [0.03, 0.06, 0.16], b: [0.35, 0.5, 0.8], c: [0.8, 0.9, 1], snow: 3, objs: ['orbitshards'], tint: 0x9fbfff, dur: 3.8 },
+  100: { title: 'GOLD RUSH', sub: 'a shower of fortune', css: '#ffd96a', cam: 'orbit', dir: -1, orb: { r0: 2.4, r1: 1.4, h0: 1.2, h1: 1.9, rev: 0.8, dir: 1, a0: 0 }, trail: 'coin', sky: 6, a: [0.12, 0.07, 0], b: [0.6, 0.4, 0.05], c: [1, 0.85, 0.3], objs: ['coins'], tint: 0xe8c36a, dur: 4.2 },
+  101: { title: 'THUNDERSTRIKE', sub: 'the sky answers', css: '#c8d4ff', cam: 'zoom', orb: { r0: 2.8, r1: 2.0, h0: 0.3, h1: 0.5, rev: 0.35, dir: -1, a0: 0.5 }, trail: 'spark', sky: 3, a: [0.02, 0.02, 0.06], b: [0.1, 0.1, 0.22], c: [0.8, 0.8, 1], rain: 1, objs: ['storm', 'lightning', 'arcs'], tint: 0x6a78a8, dur: 4.2 },
+  102: { title: 'METEOR SHOWER', sub: 'stars fall on the table', css: '#ffb070', cam: 'whip', dir: -1, orb: { r0: 1.6, r1: 2.6, h0: 1.0, h1: 2.2, rev: 1.0, dir: 1, a0: 2 }, trail: 'flame', sky: 7, a: [0.08, 0.02, 0.04], b: [0.4, 0.12, 0.08], c: [1, 0.4, 0.1], ash: 1, objs: ['meteors'], tint: 0x8a4a3a, dur: 4.4 },
+  103: { title: 'INFERNO', sub: 'everything burns', css: '#ff8a3f', cam: 'low', dir: -1, orb: { r0: 2.2, r1: 1.4, h0: 0.4, h1: 1.1, rev: 0.7, dir: -1, a0: 1 }, trail: 'flame', sky: 4, a: [0.1, 0.01, 0], b: [0.55, 0.12, 0.02], c: [1, 0.5, 0.1], embers: 1, ash: 0.6, objs: ['fire'], tint: 0xb85a30, dur: 4.4 },
+  104: { title: 'SUPERNOVA', sub: 'the highest of the high', css: '#ffb347', cam: 'pull', orb: { r0: 3.0, r1: 1.2, h0: 1.8, h1: 1.2, rev: 1.3, dir: 1, a0: 0 }, trail: 'spark', sky: 2, a: [0.15, 0.03, 0.02], b: [0.7, 0.25, 0.1], c: [1, 0.8, 0.4], embers: 1, objs: ['nova'], tint: 0xd07a40, dur: 4.6 },
 };
+
+for (const c of Object.values(SHOWS)) for (const k of ['a', 'b']) c[k] = c[k].map((v) => Math.min(1, v * 2 + 0.06)); // brighter: never a black screen
 
 // ---- animated sky dome (always present; blends in a themed look during a showcase) ----
 export function buildSky() {
@@ -35,7 +37,11 @@ export function buildSky() {
       float fbm(vec2 p){ float v = 0.0, a = 0.5; for(int i=0;i<4;i++){ v += a*n(p); p *= 2.0; a *= 0.5; } return v; }
       void main(){
         vec3 d = normalize(vDir);
-        vec3 base = mix(vec3(0.03,0.06,0.05), vec3(0.07,0.13,0.11), smoothstep(-0.1, 0.7, d.y));
+        vec3 base = mix(vec3(0.30,0.36,0.44), vec3(0.08,0.12,0.24), smoothstep(-0.05, 0.75, d.y));
+        base += vec3(0.25,0.15,0.08) * smoothstep(0.25, 0.0, abs(d.y - 0.02));
+        vec2 sg = floor(vec2(atan(d.x, d.z) * 40.0, d.y * 60.0));
+        float st = step(0.985, h(sg)) * smoothstep(0.1, 0.5, d.y);
+        base += vec3(st) * (0.6 + 0.4 * sin(uTime * 2.0 + h(sg + 3.0) * 30.0));
         float y = smoothstep(-0.2, 0.8, d.y);
         vec3 show = mix(uA, uB, 1.0 - y);
         int m = int(uMode + 0.5);
@@ -110,48 +116,59 @@ export class Showcase {
     while (this.acc[key] >= 1) { this.acc[key]--; fn(); }
   }
 
-  // ---------- follow cam: the camera chases the flying card until it lands ----------
-  beginFollow(n, mesh, dur) {
+  // ---------- hover phase: the card floats up, the camera circles it, then it slams into the middle ----------
+  beginHover(n, mesh, centerPos, centerQ) {
     const cfg = SHOWS[n]; const c = this.ctx;
     if (!cfg) return;
     this.stop();
     for (const f of Object.values(this.fields)) f.clear();
-    this.follow = { n, cfg, mesh, t0: c.clock.elapsedTime, dur, prev: mesh.position.clone(), dir: V(0, 0, -1), cam: c.camera.position.clone(), look: V(0, -0.05, 0.3) };
+    const t0 = c.clock.elapsedTime;
+    this.follow = { n, cfg, mesh, t0, hoverT: 2.6, dur: 2.9, released: false, centerPos, centerQ, cam: c.camera.position.clone(), look: V(0, -0.05, 0.3), nextRing: 0.9 };
     this.followHidden = [];
     for (const m of c.handMap.values()) { m.visible = false; this.followHidden.push(m); }
     const u = c.sky.mat.uniforms;
     u.uMode.value = cfg.sky; u.uA.value.copy(col(cfg.a)); u.uB.value.copy(col(cfg.b)); u.uC.value.copy(col(cfg.c));
   }
+  releaseHover() {
+    const f = this.follow; if (!f || f.released) return;
+    f.released = true;
+    f.mesh.userData.hold = false; f.mesh.scale.setScalar(1);
+    this.ctx.moveCard(f.mesh, f.centerPos, f.centerQ, { dur: 0.3, arc: 0 });
+  }
   updateFollow(t, dt) {
-    const f = this.follow, c = this.ctx, cfg = f.cfg;
-    const el = t - f.t0, k = Math.min(1, el / f.dur);
-    const pos = f.mesh.position;
-    const v = pos.clone().sub(f.prev); f.prev.copy(pos);
-    if (v.lengthSq() > 1e-8) { v.y = 0; if (v.lengthSq() > 1e-8) f.dir.lerp(v.normalize(), Math.min(1, dt * 6)).normalize(); }
-    const d = f.dir, side = V(-d.z, 0, d.x);
-    let tp = V(), look = pos.clone();
-    switch (cfg.follow) {
-      case 'chase': tp.copy(pos).addScaledVector(d, -1.7).add(V(0, 0.8 + pos.y * 0.3, 0)); break;
-      case 'orbit': { const a = k * 4.2 + 0.6; tp.set(pos.x + Math.cos(a) * 1.5, 0.55 + pos.y * 0.5, pos.z + Math.sin(a) * 1.5); break; }
-      case 'rider': tp.copy(pos).add(V(0, 0.5, 0)).addScaledVector(d, -0.35); look.copy(pos).addScaledVector(d, 2.2); break;
-      case 'low': tp.copy(pos).addScaledVector(side, 1.15).add(V(0, 0.25 + pos.y * 0.2, 0)); break;
-      default: tp.copy(pos).add(V(0, 2.5, 0.65)); // top
-    }
-    tp.y = Math.max(0.18, tp.y);
-    const kk = 1 - Math.exp(-dt * 7);
-    f.cam.lerp(tp, kk); f.look.lerp(look, 1 - Math.exp(-dt * 9));
-    const w = sm(0, 0.18, k);
+    const f = this.follow, c = this.ctx, cfg = f.cfg, o = cfg.orb;
+    const el = t - f.t0, k = Math.min(1, el / f.hoverT);
+    if (el >= f.hoverT) this.releaseHover();
+    const mesh = f.mesh, pos = mesh.position;
+    const e = easeIO(k);
+    // hovering card: bob, grow, and turn to face the camera
+    if (!f.released && !mesh.userData.anim) {
+      pos.set(0, 1.5 + Math.sin(el * 3) * 0.06, 0);
+      mesh.scale.setScalar(1.25 + 0.06 * Math.sin(el * 5));
+      mesh.quaternion.copy(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.camera.position, pos, V(0, 1, 0))));
+      mesh.rotateZ(Math.sin(el * 2) * 0.12);
+    } else if (!f.released) mesh.scale.setScalar(1 + 0.25 * Math.min(1, el / 0.8));
+    // camera circles the card
+    const push = f.released ? 0.55 : 1;
+    const a = o.a0 + o.dir * o.rev * Math.PI * 2 * e;
+    const r = (o.r0 + (o.r1 - o.r0) * e) * push;
+    const h = o.h0 + (o.h1 - o.h0) * e;
+    const tp = V(pos.x + Math.cos(a) * r, Math.max(0.2, h), pos.z + Math.sin(a) * r);
+    f.cam.lerp(tp, 1 - Math.exp(-dt * 8)); f.look.lerp(pos, 1 - Math.exp(-dt * 12));
+    const w = sm(0, 0.15, k);
     c.camera.position.lerpVectors(c.handFrame.position, f.cam, w);
     c.camera.lookAt(V(0, -0.05, 0.3).lerp(f.look, w));
-    c.camera.fov = c.baseFov - 8 * Math.sin(Math.PI * k) * w;
+    if (o.roll) c.camera.rotateZ(o.roll * Math.sin(el * 2) * w);
+    c.camera.fov = c.baseFov - (8 * Math.sin(Math.PI * k) + (f.released ? 8 : 0)) * w;
     c.camera.updateProjectionMatrix();
     this.followPos.copy(c.camera.position); this.followLook.copy(f.look);
-    // trail
+    // aura around the card
     const P = this.F(cfg.trail);
-    const tint = cfg.trail === 'coin' || cfg.trail === 'flame' ? [1, 1, 1] : [1, 1, 1];
-    this.rate('trail', 70, dt, () => {
-      P.spawn({ pos: [pos.x + rnd(-0.1, 0.1), pos.y + rnd(-0.05, 0.1), pos.z + rnd(-0.1, 0.1)], vel: [rnd(-0.3, 0.3), rnd(-0.1, 0.4), rnd(-0.3, 0.3)], life: rnd(0.5, 0.9), size: cfg.trail === 'flame' ? rnd(0.3, 0.5) : rnd(0.1, 0.2), gravity: cfg.trail === 'coin' ? -2 : cfg.trail === 'flame' ? 0.6 : -0.2, rotv: rnd(-2, 2), fps: 8, tint });
+    this.rate('trail', 90, dt, () => {
+      const aa = rnd(0, 6.28), rr = rnd(0.15, 0.5);
+      P.spawn({ pos: [pos.x + Math.cos(aa) * rr, pos.y + rnd(-0.3, 0.3), pos.z + Math.sin(aa) * rr], vel: [Math.cos(aa + 1.6) * 0.8, rnd(-0.1, 0.5), Math.sin(aa + 1.6) * 0.8], life: rnd(0.5, 0.9), size: cfg.trail === 'flame' ? rnd(0.3, 0.5) : rnd(0.1, 0.2), gravity: cfg.trail === 'coin' ? -2 : cfg.trail === 'flame' ? 0.6 : -0.2, rotv: rnd(-2, 2), fps: 8 });
     });
+    if (el > f.nextRing && !f.released) { f.nextRing = el + 0.55; c.fx.ring(V(0, 0, 0), new THREE.Color(cfg.css), { size: 1.2 + el, dur: 0.9 }); }
   }
 
   play(n) {
@@ -171,7 +188,10 @@ export class Showcase {
     this.banner(n, cfg);
     const sp = this.F('spark');
     for (let i = 0; i < 40; i++) { const a = rnd(0, 6.28), s = rnd(1, 3.2); sp.spawn({ pos: [0, 0.15, 0], vel: [Math.cos(a) * s, rnd(0.5, 2.4), Math.sin(a) * s], life: rnd(0.7, 1.4), size: rnd(0.12, 0.26), gravity: -2.2, drag: 0.8, tint: [1, 1, 1] }); }
-    c.particles.emit(V(0, 0.1, 0), 90, { color: new THREE.Color(cfg.css), speed: 2.4, life: 1.3, spread: 1.8, up: 0.4 });
+    c.particles.emit(V(0, 0.1, 0), 140, { color: new THREE.Color(cfg.css), speed: 3, life: 1.5, spread: 2, up: 0.5 });
+    c.fx.ring(V(), new THREE.Color(cfg.css), { size: 4, dur: 1.0 }); c.fx.ring(V(), 0xffffff, { size: 6.5, dur: 1.4, delay: 0.1 });
+    c.fx.pillar(V(), new THREE.Color(cfg.css), { dur: 1.0, height: 6 }); c.fx.light(V(), new THREE.Color(cfg.css));
+    sky.uFlash.value = 1.2; c.shakeAmp = Math.max(c.shakeAmp, 0.13);
     return true;
   }
 
@@ -196,6 +216,18 @@ export class Showcase {
         m.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); m.rotation.y = rnd(0, 6);
         m.userData.delay = rnd(0, 0.25); m.scale.setScalar(0.001); g.add(m); o.parts.push(m);
       }
+    } else if (kind === 'pillars') {
+      for (let i = 0; i < 9; i++) {
+        const m = iceCluster(rnd(1.9, 2.8)); const a = (i / 9) * Math.PI * 2 + rnd(-0.15, 0.15), r = rnd(2.7, 3.3);
+        m.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); m.rotation.y = rnd(0, 6);
+        m.userData.delay = rnd(0, 0.15); m.scale.setScalar(0.001); g.add(m); o.parts.push(m);
+      }
+    } else if (kind === 'arcs') {
+      for (let i = 0; i < 9; i++) {
+        const l = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 3), 3)), new THREE.LineBasicMaterial({ color: 0xcfdcff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+        l.frustumCulled = false; g.add(l); o.parts.push(l);
+      }
+      o.next = 0;
     } else if (kind === 'glaze') {
       o.glaze = frostGlaze(); g.add(o.glaze);
     } else if (kind === 'aurora') {
@@ -221,7 +253,12 @@ export class Showcase {
 
   stop() {
     const c = this.ctx;
-    if (this.follow) { for (const m of this.followHidden || []) m.visible = true; this.follow = null; this.followHidden = null; }
+    if (this.follow) {
+      const f = this.follow;
+      for (const m of this.followHidden || []) m.visible = true;
+      if (f.mesh.userData.hold) { f.mesh.userData.hold = false; f.mesh.scale.setScalar(1); c.moveCard(f.mesh, f.centerPos, f.centerQ, { dur: 0.2, arc: 0 }); }
+      this.follow = null; this.followHidden = null;
+    }
     if (!this.cur) return;
     for (const o of this.cur.objs) { c.scene.remove(o.g); o.coins?.clear(); o.g.traverse((x) => { x.geometry?.dispose?.(); }); }
     for (const b of this.bolts) { c.scene.remove(b.g); b.g.traverse((x) => x.geometry?.dispose?.()); }
@@ -242,14 +279,14 @@ export class Showcase {
     u.uTime.value = t;
     for (const f of Object.values(this.fields)) f.update(dt);
     if (this.follow) {
-      if (t - this.follow.t0 > this.follow.dur + 1.2) this.stop(); // landing never came (reset): bail out
-      else { u.uMix.value = sm(0, 0.8, (t - this.follow.t0) / this.follow.dur) * 0.35; this.updateFollow(t, dt); return true; }
+      if (t - this.follow.t0 > this.follow.dur + 1.2) { this.releaseHover(); this.stop(); } // landing never came (reset): bail out
+      else { u.uMix.value = sm(0, 0.8, (t - this.follow.t0) / this.follow.dur) * 0.55; this.updateFollow(t, dt); return true; }
     }
     if (!this.cur) { u.uFlash.value *= 0.9; return false; }
     const { cfg, t0, start } = this.cur;
     const el = t - t0, k = el / cfg.dur;
     if (k >= 1) { this.stop(); return false; }
-    const mix = Math.max(sm(0, 0.1, k), start ? 0.35 : 0) * (1 - sm(0.86, 1, k));
+    const mix = Math.max(sm(0, 0.1, k), start ? 0.55 : 0) * (1 - sm(0.86, 1, k));
     u.uMix.value = mix;
     u.uFlash.value = Math.max(0, u.uFlash.value - dt * 3);
     c.tableMat.color.lerpColors(c.tableBase, new THREE.Color(cfg.tint), mix * 0.55);
@@ -292,12 +329,29 @@ export class Showcase {
   animate(o, k, el, dt, cfg, mix) {
     const c = this.ctx, out = 1 - sm(0.82, 0.98, k);
     const sp = () => this.F('spark'), em = () => this.F('ember');
-    if (o.kind === 'ice') {
+    if (o.kind === 'ice' || o.kind === 'pillars') {
       for (const m of o.parts) {
         const g = sm(0.05 + m.userData.delay, 0.3 + m.userData.delay, k) * out;
         const s = Math.max(0.001, g); m.scale.set(s, s, s);
         if (g > 0.05 && g < 0.95 && Math.random() < 0.12) sp().spawn({ pos: [m.position.x, 0.2, m.position.z], vel: [rnd(-0.5, 0.5), rnd(0.6, 1.6), rnd(-0.5, 0.5)], life: 0.7, size: rnd(0.1, 0.18), gravity: -1.5, tint: [0.7, 0.9, 1] });
       }
+    } else if (o.kind === 'arcs') {
+      if (el > o.next) {
+        o.next = el + 0.06;
+        for (const l of o.parts) {
+          l.visible = Math.random() < 0.7 * out;
+          if (!l.visible) continue;
+          const a0 = rnd(0, 6.28), a1 = a0 + rnd(0.6, 2.4), r0 = 3.15, top = Math.random() < 0.4;
+          const A = V(Math.cos(a0) * r0, 0.05, Math.sin(a0) * r0), B = top ? V(rnd(-0.6, 0.6), rnd(1.5, 3), rnd(-0.6, 0.6)) : V(Math.cos(a1) * r0, 0.05, Math.sin(a1) * r0);
+          const pa = l.geometry.attributes.position;
+          for (let i = 0; i < 16; i++) { const f = i / 15, j = i && i < 15 ? 0.22 : 0; pa.setXYZ(i, A.x + (B.x - A.x) * f + rnd(-j, j), A.y + (B.y - A.y) * f + Math.sin(f * Math.PI) * (top ? 0 : 0.9) + rnd(-j, j), A.z + (B.z - A.z) * f + rnd(-j, j)); }
+          pa.needsUpdate = true;
+          if (Math.random() < 0.5) sp().spawn({ pos: [A.x, 0.08, A.z], vel: [rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1)], life: 0.4, size: rnd(0.1, 0.2), gravity: -3, tint: [0.75, 0.85, 1] });
+        }
+      }
+    } else if (o.kind === 'orbitshards') {
+      const S = this.F('shard');
+      this.rate('orbit', 55 * out * sm(0.02, 0.2, k), dt, () => { const a = el * 2.2 + rnd(0, 6.28), r = rnd(1.2, 3.1); S.spawn({ pos: [Math.cos(a) * r, rnd(0.2, 2.2), Math.sin(a) * r], vel: [-Math.sin(a) * 3.2, rnd(-0.3, 0.3), Math.cos(a) * 3.2], life: rnd(0.9, 1.6), size: rnd(0.25, 0.6), rotv: rnd(-4, 4), rot: rnd(0, 6) }); });
     } else if (o.kind === 'glaze') {
       o.glaze.material.opacity = sm(0.05, 0.3, k) * out * 0.9;
     } else if (o.kind === 'aurora') {
