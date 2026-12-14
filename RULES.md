@@ -11,7 +11,15 @@
 ## Setup
 
 1. Shuffle the deck.
-2. Deal a fixed number of cards to each player. With 4 players: 20 cards each. (Hand size for other player counts: TBD.)
+2. Deal cards to each player (total dealt is always 60):
+
+   | Players | Cards each |
+   | --- | --- |
+   | 3 | 30 |
+   | 4 | 20 |
+   | 5 | 15 |
+   | 6 | 12 |
+
 3. Flip one card from the deck as the **starting card** (the center card).
 4. The starting card sets the initial direction:
    - 52 or lower: **descending**
@@ -25,16 +33,18 @@ Players take turns in seat order.
 
 - Ascending: play a card **higher** than the center card.
 - Descending: play a card **lower** than the center card.
+- Equal to the center card is **not** allowed.
 - The played card becomes the new center card.
+- The previous center card (the one now under it) automatically goes back into the deck.
 
-### No playable card
+### Change or Draw 1
 
-If you have no card that fits the direction, choose one (your turn is skipped either way):
+At any time on your turn (even if you have a playable card), instead of playing you may choose one. Either way your turn is skipped:
 
-- **Change:** skip your turn and reverse the direction (ascending <-> descending).
-- **Draw 1:** skip your turn and take 1 card from the deck.
+- **Change:** reverse the direction (ascending <-> descending).
+- **Draw 1:** take 1 card from the deck. Only possible if the deck has cards.
 
-Restriction: **Draw 1 cannot be used twice in a row** by the same player. (Use Change instead on the next turn.)
+Restriction: **Draw 1 cannot be used on two of your own consecutive turns.** Turns are counted per player, only when it is that player's turn.
 
 ## Winning
 
@@ -42,9 +52,7 @@ The first player to have 0 cards in hand wins.
 
 ## Open questions
 
-- Hand size for 3, 5, 6 players.
-- Is Change/Draw 1 allowed only when you have no playable card, or any time? (Currently: only when no playable card.)
-- Does "twice in a row" mean your own consecutive turns (assumed), regardless of Change in between?
-- Can a card equal to the center card be played? (Assumed: no.)
-- Deck runs out: Draw 1 unavailable (assumed). Stalemate rule: TBD.
+- Do cards returned to the deck go on the bottom or get shuffled in? (Not yet decided.)
+- Does Change between two Draw 1 turns reset the restriction? (Assumed: yes, since any non-Draw turn breaks the "consecutive" chain.)
+- Stalemate rule if nobody can play and the deck is empty: TBD.
 - Previous prototype's "exactly 10 away" exception: removed.
