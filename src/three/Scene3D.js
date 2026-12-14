@@ -117,6 +117,9 @@ export class Scene3D {
     this.camera.position.set(0, 1.35, 4.7);
     this.camera.lookAt(0, -0.05, 0.3);
     this.camera.updateMatrixWorld(true);
+    // the hand has its own fixed camera so it stays put (and visible) while the main camera moves in cinematics
+    this.handCam = new THREE.PerspectiveCamera(50, 1.6, 0.1, 60);
+    this.handCam.layers.set(1);
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     this.scene.add(new THREE.HemisphereLight(0xdff0ff, 0x1a2a22, 0.9));
     const sun = new THREE.DirectionalLight(0xfff3e0, 2.4);
@@ -130,6 +133,7 @@ export class Scene3D {
     this.handFrame.position.copy(this.camera.position);
     this.handFrame.quaternion.copy(this.camera.quaternion);
     this.handFrame.updateMatrixWorld(true);
+    this.handCam.position.copy(this.handFrame.position); this.handCam.quaternion.copy(this.handFrame.quaternion); this.handCam.updateMatrixWorld(true);
     this.baseFov = 50;
     this.shakeAmp = 0;
     this.fovPunch = null;
@@ -340,7 +344,7 @@ export class Scene3D {
     this.prewarm();
     // compile every shader program before the first visible frame (otherwise lit objects pop in after seconds of black)
     const done = () => { if (this._readyDone) return; this._readyDone = true; this.onReady?.(); };
-    const p = this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : Promise.resolve();
+    const p = this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera).then(() => this.renderer.compileAsync(this.scene, this.handCam)) : Promise.resolve();
     p.catch(() => {}).then(() => setTimeout(done, 250));
     setTimeout(done, 6000);
   }
@@ -365,7 +369,11 @@ export class Scene3D {
         const u = this.centerMesh.userData;
         u.jx = rnd(-0.14, 0.14); u.jz = rnd(-0.1, 0.1); u.jr = rnd(-0.5, 0.5);
         this.under.push(this.centerMesh);
-        while (this.under.length > 6) this.remove(this.under.shift());
+        while (this.under.length > 6) {
+          const gone = this.under.shift(); gone.userData.role = 'both';
+          this.moveCard(gone, this.deckPos(this.deckStack.length), this.downQ(), { dur: 0.55, arc: 0.25 }); // returns to the deck
+          setTimeout(() => this.remove(gone), 650);
+        }
         this.layoutPile();
       }
       let mesh = this.handMap.get(game.center);
@@ -386,7 +394,8 @@ export class Scene3D {
       if (show) {
         // the card floats up above the table, the camera circles it, then it slams down in the middle
         mesh.userData.hold = true;
-        this.moveCard(mesh, new THREE.Vector3(0, 1.5, 0), mesh.quaternion.clone(), opts);
+        const hp = new THREE.Vector3(0, 1.5, 0), faceQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(this.camera.position, hp, new THREE.Vector3(0, 1, 0)));
+        this.moveCard(mesh, hp, faceQ, opts); // rises while turning smoothly to face the viewer
         this.showcase.beginHover(game.center, mesh, centerPos, centerQ);
       } else this.moveCard(mesh, centerPos, centerQ, opts);
     }
@@ -407,7 +416,12 @@ export class Scene3D {
     for (let i = 1; i < count; i++) {
       const c = Math.min(game.hands[i].length, 10);
       const f = this.fans[i];
-      while (f.length < c) f.push(this.newCardAt(0, this.deckPos(this.deckStack.length), this.downQ(), 'back'));
+      // cards only fly from the deck on the deal or when this bot draws; otherwise the fan simply stays full
+      const fromDeck = !ev || (ev.type === 'draw' && ev.player === i);
+      while (f.length < c) {
+        if (fromDeck) f.push(this.newCardAt(0, this.deckPos(this.deckStack.length), this.downQ(), 'back'));
+        else { const t = this.fanTarget(i, count, f.length, c); f.push(this.newCardAt(0, t.pos, t.quat, 'back')); }
+      }
       while (f.length > c) this.remove(f.pop());
     }
     this.layoutFans(true);
@@ -556,7 +570,8 @@ export class Scene3D {
 
   // ---------- interaction ----------
   pick() {
-    this.raycaster.setFromCamera(this.pointer, this.camera);
+    this.raycaster.layers.enable(1);
+    this.raycaster.setFromCamera(this.pointer, this.handCam);
     const hits = this.raycaster.intersectObjects([...this.handMap.values()], false);
     return hits.length ? hits[0].object : null;
   }
@@ -565,7 +580,7 @@ export class Scene3D {
     const p = this.canvas.parentElement;
     const w = p.clientWidth || 800, h = p.clientHeight || 600;
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
+    this.camera.aspect = w / h; this.handCam.aspect = w / h; this.handCam.updateProjectionMatrix();
     this.baseFov = w / h < 1 ? 62 : 50;
     this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
@@ -624,11 +639,11 @@ export class Scene3D {
         // face the mouse when it is near: the closer, the more the card turns toward it
         let tx = 0, ty = 0;
         if (this.pointer.x > -2) {
-          const c = this._v.copy(u.home).project(this.camera);
+          const c = this._v.copy(u.home).project(this.handCam);
           const dx = this.pointer.x - c.x, dy = this.pointer.y - c.y;
-          const near = Math.max(0, 1 - Math.hypot(dx * this.camera.aspect, dy) / 0.85);
+          const near = Math.max(0, 1 - Math.hypot(dx * this.handCam.aspect, dy) / 0.85);
           const w = Math.pow(near, 1.4) * (hov === m ? 1 : 0.8);
-          ty = THREE.MathUtils.clamp(dx * this.camera.aspect * 1.4, -1, 1) * 1.0 * w;
+          ty = THREE.MathUtils.clamp(dx * this.handCam.aspect * 1.4, -1, 1) * 1.0 * w;
           tx = THREE.MathUtils.clamp(-dy * 1.4, -1, 1) * 1.0 * w;
         }
         u.tx = (u.tx || 0) + (tx - (u.tx || 0)) * Math.min(1, dt * 10);
@@ -702,6 +717,9 @@ export class Scene3D {
     this.slow = this.slow * 0.97 + dt * 0.03;
     if (this.frame > 120 && this.frame % 60 === 0 && this.slow > 0.032 && this.quality < 2) this.lowerQuality();
     this.renderer.render(this.scene, this.camera);
+    const bg = this.scene.background; this.scene.background = null; // second pass must not repaint the background
+    this.renderer.autoClear = false; this.renderer.clearDepth(); this.renderer.render(this.scene, this.handCam); this.renderer.autoClear = true;
+    this.scene.background = bg;
     if (this.fallback < 3 && !this.tableCheckOk) this.checkPicture();
     if (this._convTick && this.frame % 40 === 0) this.simplifyMaterials(); // props created later (ice, rocks, coins) get converted too
 
