@@ -168,39 +168,71 @@ export function makePerson(av) {
 }
 
 // Called every frame.
+// d.mood: calm | think | smug | happy | sad (from the game state)
+// d.emote: { kind, until } short reaction that overrides the mood: excited | surprised | annoyed | worried
+// d.hesitate: { t0, hard } while a bot is making up its mind (hand hovers, head tilts, hand to chin)
 export function animatePerson(p, t, dt) {
   const d = p.userData;
   const s = d.seed;
-  d.head.rotation.y = Math.sin(t * 0.7 + s) * 0.22;
-  d.head.rotation.x = d.mood === 'sad' ? 0.35 : d.active ? 0.12 : Math.sin(t * 1.1 + s) * 0.04;
-  d.head.rotation.z = d.mood === 'smug' ? 0.1 : Math.sin(t * 0.5 + s) * 0.02;
+  if (d.emote && t > d.emote.until) d.emote = null;
+  const m = d.emote ? d.emote.kind : d.mood;
+  const hz = d.hesitate && d.active ? d.hesitate : null;
+  const hk = hz ? t - hz.t0 : 0;
+  const ease = (v, to, r = 6) => v + (to - v) * Math.min(1, dt * r);
+  // head
+  let hy = Math.sin(t * 0.7 + s) * 0.22, hx = Math.sin(t * 1.1 + s) * 0.04, hzr = Math.sin(t * 0.5 + s) * 0.02;
+  if (m === 'sad') hx = 0.35;
+  else if (d.active) hx = 0.12;
+  if (m === 'smug') hzr = 0.1;
+  if (hz) { hx = 0.28 + Math.sin(hk * 1.7) * 0.05; hy = Math.sin(hk * 0.9 + s) * 0.35; hzr = 0.14 * Math.sin(hk * 0.6 + 1); } // looks down at the cards, glances around
+  if (m === 'surprised') { hx = -0.18; hzr = 0; }
+  if (m === 'annoyed') { hy = Math.sin(t * 9) * 0.18; hx = 0.1; } // shakes the head
+  if (m === 'worried') { hx = 0.2; hy = Math.sin(t * 2.4 + s) * 0.3; }
+  if (m === 'excited') { hx = -0.12; hy = Math.sin(t * 5) * 0.12; }
+  d.head.rotation.y = ease(d.head.rotation.y, hy, 8);
+  d.head.rotation.x = ease(d.head.rotation.x, hx, 8);
+  d.head.rotation.z = ease(d.head.rotation.z, hzr, 8);
   // breathing
-  d.body.scale.y = 1 + Math.sin(t * 1.6 + s) * 0.008;
-  // lean forward when it is their turn
-  d.body.rotation.x += ((d.active ? 0.18 : 0) - d.body.rotation.x) * Math.min(1, dt * 5);
-  // blink
-  const blink = ((t * 0.9 + s) % 4.2) < 0.14 ? 1 : 0;
+  d.body.scale.y = 1 + Math.sin(t * (m === 'worried' || hz ? 3.2 : 1.6) + s) * 0.008;
+  // lean forward on their turn, back when surprised
+  const lean = m === 'surprised' ? -0.12 : hz ? 0.24 : d.active ? 0.18 : m === 'excited' ? 0.05 : 0;
+  d.body.rotation.x = ease(d.body.rotation.x, lean, 5);
+  // blink (wide eyes when surprised)
+  const blink = m !== 'surprised' && ((t * 0.9 + s) % 4.2) < 0.14 ? 1 : 0;
   d.lids.forEach((l) => { l.scale.y = blink; });
-  // brows + mouth by mood
-  const m = d.mood;
+  // brows + mouth
+  const look = m === 'excited' ? 'happy' : m;
   d.brows.forEach((b, i) => {
     const sd = i === 0 ? -1 : 1;
-    b.rotation.z = m === 'think' ? sd * -0.25 : m === 'sad' ? sd * 0.35 : m === 'happy' ? sd * -0.1 : m === 'smug' ? sd * (sd > 0 ? -0.3 : 0.05) : 0;
-    b.position.y = 0.105 + (m === 'happy' ? 0.02 : 0);
+    const rz = look === 'think' || hz ? sd * -0.25 : look === 'sad' ? sd * 0.35 : look === 'happy' ? sd * -0.1 : look === 'smug' ? sd * (sd > 0 ? -0.3 : 0.05)
+      : look === 'annoyed' ? sd * -0.4 : look === 'worried' ? sd * 0.4 : 0;
+    b.rotation.z = ease(b.rotation.z, rz, 10);
+    b.position.y = ease(b.position.y, 0.105 + (look === 'happy' ? 0.02 : look === 'surprised' ? 0.04 : look === 'worried' ? 0.02 : look === 'annoyed' ? -0.01 : 0), 10);
   });
-  d.mouths.smile.visible = m === 'happy' || m === 'smug' || m === 'calm';
-  d.mouths.smile.scale.setScalar(m === 'happy' ? 1.35 : m === 'calm' ? 0.55 : 0.95);
-  d.mouths.smile.rotation.z = Math.PI + (m === 'smug' ? 0.25 : 0);
-  d.mouths.frown.visible = m === 'sad';
-  d.mouths.o.visible = m === 'think';
-  d.mouths.flat.visible = false;
+  d.mouths.smile.visible = look === 'happy' || look === 'smug' || (look === 'calm' && !hz);
+  d.mouths.smile.scale.setScalar(look === 'happy' ? (m === 'excited' ? 1.6 : 1.35) : look === 'calm' ? 0.55 : 0.95);
+  d.mouths.smile.rotation.z = Math.PI + (look === 'smug' ? 0.25 : 0);
+  d.mouths.frown.visible = look === 'sad' || look === 'annoyed';
+  d.mouths.o.visible = look === 'think' || look === 'surprised';
+  d.mouths.o.scale.setScalar(look === 'surprised' ? 1.6 : 1);
+  d.mouths.flat.visible = look === 'worried' || (!!hz && look === 'calm');
   // arms: idle sway + reach when acting (play / draw)
   let reach = 0;
   if (d.act) {
     const k = (t - d.act.t0) / 0.75;
     if (k >= 1) d.act = null; else if (k >= 0) reach = Math.sin(Math.PI * k);
   }
-  d.armR.rotation.x = -reach * 0.95 + Math.sin(t * 1.2 + s) * 0.03;
-  d.armL.rotation.x = Math.sin(t * 1.1 + s + 1) * 0.03;
-  p.position.y = m === 'happy' ? Math.abs(Math.sin(t * 6)) * 0.2 : 0;
+  let rx = -reach * 0.95 + Math.sin(t * 1.2 + s) * 0.03, lx = Math.sin(t * 1.1 + s + 1) * 0.03, lz = 0, rz = 0;
+  if (hz && !d.act) {
+    // the hand drifts toward the cards and pulls back; on a hard choice it comes up to the chin for a while
+    const hover = 0.25 + 0.3 * (0.5 + 0.5 * Math.sin(hk * (2.2 + hz.hard) + s));
+    rx = -hover;
+    if (hz.hard > 0.45 && Math.sin(hk * 0.8 + s) > -0.2) { lx = -1.25; lz = 0.5; }
+  }
+  if (m === 'excited' && !d.act) { const pump = Math.abs(Math.sin(t * 8)); rx = -2.4 - pump * 0.4; rz = 0.2; lx = -2.4 - (1 - pump) * 0.4; lz = -0.2; } // arms up
+  if (m === 'annoyed' && !d.act) { lx = -0.5; rx = -0.5; lz = 0.5; rz = -0.5; } // arms folded-ish
+  if (m === 'surprised' && !d.act) { rx = -1.2; lx = -1.2; }
+  d.armR.rotation.x = ease(d.armR.rotation.x, rx, 10); d.armR.rotation.z = ease(d.armR.rotation.z, rz, 10);
+  d.armL.rotation.x = ease(d.armL.rotation.x, lx, 10); d.armL.rotation.z = ease(d.armL.rotation.z, lz, 10);
+  p.position.y = m === 'happy' || m === 'excited' ? Math.abs(Math.sin(t * 6)) * (m === 'excited' ? 0.12 : 0.2) : 0;
 }
