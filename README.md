@@ -38,6 +38,7 @@ npm run build   # production build to dist/
 
 ## Changelog
 
+- 0.20.0: Grand distant backdrops for the ten extreme cards (ice peaks, aurora curtains, blizzard vortex, glacier walls, shattered moon, gold pyramids, supercell storm, ringed planet with asteroids, erupting volcano, giant star with nebula). Supernova (104) now ends with the star exploding and a full-screen white-out. Camera far plane raised to 100.
 - 0.19.0: Themes 6-10 and 95-99 now have 3D scenery (`themeprops.js`: jellyfish and light shafts, glowing crystals, pine trees and mushrooms, moon with stars and clouds, spinning gears, dunes with cactus and tumbleweed, cherry trees, synthwave sun and neon grid, spinning crown, falling code), extra pixel particles and a themed pixel burst on landing.
 - 0.18.0: Ten more unique themes for cards 6-10 and 95-99: Deep Sea (6), Crystal Cave (7), Spirit Forest (8), Moonlight (9), Clockwork (10), Desert Sunset (95), Sakura (96), Synthwave (97), Royal (98), Matrix (99). Each has its own card art, its own shorter cinematic (own sky, weather, camera and sound) and a lighter impact than the ten extreme cards. Cards now carry live particles on their face (snowflakes, bubbles, fireflies, petals, sparks, code rain and so on per theme; other high-tier cards get a golden shimmer).
 - 0.17.0: Higher quality theme cards: painted at double resolution, with light glows, stars and bokeh, layered depth, a vignette, glossy sweep, grain and a rim light. All text is gone from the card art (only the numbers remain); the theme is told by the picture alone.
