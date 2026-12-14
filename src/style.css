@@ -44,3 +44,7 @@ button.primary { background: #e0a030; color: #111; font-weight: bold; margin-lef
 .special { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); text-align: center; color: var(--c); font-weight: 900; font-size: clamp(34px, 8vw, 96px); letter-spacing: .14em; white-space: nowrap; text-shadow: 0 0 18px var(--c), 0 0 60px var(--c), 0 4px 0 #0008; animation: special 2.5s ease-out forwards; }
 .special small { display: block; font-size: clamp(12px, 1.6vw, 20px); letter-spacing: .3em; color: #fff; text-shadow: 0 0 10px var(--c); margin-top: 6px; }
 @keyframes special { 0% { opacity: 0; transform: translate(-50%, -50%) scale(3.2); } 14% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
+
+.loading { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #2b3a48, #121a22); color: #cfe0ea; font-size: 15px; letter-spacing: 0.04em; }
+.spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.18); border-top-color: #e8c36a; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
