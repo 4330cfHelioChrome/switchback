@@ -19,3 +19,6 @@ export function cardInnerHTML(n) {
     `<div class="face back"><div class="emblem">SB</div></div>`
   );
 }
+
+// Cards with a full cinematic when played: 1-5 and 100-104.
+export const isShowcase = (n) => n <= 5 || n >= 100;
