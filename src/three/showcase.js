@@ -109,7 +109,7 @@ export class Showcase {
     this.meteors = [];
     this.followPos = V(); this.followLook = V();
   }
-  get active() { return !!this.cur || !!this.follow; }
+  get active() { return !!this.cur || !!this.follow || !!this.vic; }
 
   F(kind) {
     return (this.fields[kind] ||= new PixelField(this.ctx.scene, kind, CAPS[kind], { additive: kind === 'flame' || kind === 'spark' || kind === 'ember' }));
@@ -248,6 +248,56 @@ export class Showcase {
     }
   }
 
+  // ---------- game-winning card: victory (or defeat) cinematic ----------
+  victory(w) {
+    const c = this.ctx;
+    this.stop();
+    const human = w === 0, name = (c.avatars[w]?.name || 'Player');
+    const css = human ? '#ffd96a' : '#9fb8ff';
+    this.vic = { t0: c.clock.elapsedTime, dur: 6.5, w, human, css, cam: c.camera.position.clone(), look: V(0, -0.05, 0.3), nextFw: 0.3 };
+    const u = c.sky.mat.uniforms;
+    u.uMode.value = human ? 6 : 7;
+    u.uA.value.copy(col(human ? [0.5, 0.35, 0.05] : [0.1, 0.15, 0.4])); u.uB.value.copy(col(human ? [1, 0.8, 0.3] : [0.35, 0.5, 0.9])); u.uC.value.copy(col(human ? [1, 0.9, 0.5] : [0.6, 0.7, 1]));
+    this.banner(null, { css, title: human ? 'VICTORY' : `${name.toUpperCase()} WINS`, sub: human ? 'you emptied your hand first' : 'so close. next game!', rar: 'GAME OVER', hold: 5200 });
+    sfx.play(human ? 'win' : 'lose'); if (human) setTimeout(() => sfx.play('boom'), 50);
+    c.slowmo = performance.now(); u.uFlash.value = 1.4; c.shakeAmp = Math.max(c.shakeAmp, human ? 0.2 : 0.08);
+    this.impactOverlay({ css });
+    try { if (human) navigator.vibrate?.([80, 40, 80, 40, 200]); } catch { /* optional */ }
+    c.confettiUntil = c.clock.elapsedTime + 7;
+    const at = human ? V() : (c.persons[w]?.position.clone() || V());
+    for (let i = 0; i < 3; i++) c.fx.ring(at, i % 2 ? 0xffffff : new THREE.Color(css), { size: 3 + i * 2, dur: 1.2, delay: i * 0.15 });
+    c.fx.pillar(at, new THREE.Color(css), { dur: 2.2, height: 7 }); c.fx.light(at, new THREE.Color(css));
+  }
+  updateVictory(t, dt) {
+    const v = this.vic, c = this.ctx, u = c.sky.mat.uniforms;
+    const el = t - v.t0, k = el / v.dur;
+    if (k >= 1) { this.stop(); return; }
+    const mix = sm(0, 0.12, k) * (1 - sm(0.88, 1, k));
+    u.uMix.value = mix * 0.85; u.uFlash.value = Math.max(0, u.uFlash.value - dt * 2.5);
+    const e = easeIO(Math.min(1, k / 0.9)), win = sm(0, 0.12, k), wout = sm(0.88, 1, k);
+    let tp, look;
+    if (v.human) { const a = e * 1.1; tp = V(Math.sin(a) * 4.2, 1.5 + 2.2 * e, Math.cos(a) * 4.4); look = V(0, 0.6, 0); }
+    else {
+      const P = c.persons[v.w]?.position || V(0, 0, -3), d = V(-P.x, 0, -P.z).normalize();
+      tp = V(P.x + d.x * (2.8 - 1.2 * e) + Math.sin(el * 0.9) * 0.4, 1.5 + 0.25 * e, P.z + d.z * (2.8 - 1.2 * e)); look = V(P.x, 1.15, P.z);
+    }
+    const pos = V().lerpVectors(c.handFrame.position, tp, win).lerp(c.handFrame.position, wout);
+    const lk = V(0, -0.05, 0.3).lerp(look, win).lerp(V(0, -0.05, 0.3), wout);
+    c.camera.position.copy(pos); c.camera.lookAt(lk);
+    if (c.shakeAmp > 0.0015) { const a = c.shakeAmp; c.camera.position.x += rnd(-a, a); c.camera.position.y += rnd(-a, a); c.shakeAmp *= Math.pow(0.04, dt); }
+    c.camera.fov = c.baseFov - 6 * win * (1 - wout); c.camera.updateProjectionMatrix();
+    // fireworks
+    if (el > v.nextFw && k < 0.85) {
+      v.nextFw = el + (v.human ? rnd(0.22, 0.4) : rnd(0.5, 0.8));
+      const p = V(rnd(-4, 4), rnd(2.5, 5), rnd(-4.5, -0.5)), col2 = new THREE.Color().setHSL(Math.random(), 1, 0.6);
+      c.particles.emit(p, 110, { color: col2, speed: 3.6, life: 1.6, spread: 1.6, up: 0.1, gravity: -2.2 });
+      const sp = this.F('spark');
+      for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), b = rnd(-1, 1), s = rnd(1.5, 3.5); sp.spawn({ pos: [p.x, p.y, p.z], vel: [Math.cos(a) * s, b * s, Math.sin(a) * s], life: rnd(0.8, 1.5), size: rnd(0.14, 0.28), gravity: -1.8, drag: 0.5, tint: [col2.r, col2.g, col2.b] }); }
+      sfx.play(Math.random() < 0.5 ? 'sparkle' : 'deal');
+      c.fx.light(p, col2, { dur: 0.3, intensity: 25 });
+    }
+  }
+
   banner(n, cfg) {
     const o = this.ctx.overlay;
     const flash = document.createElement('div');
@@ -255,9 +305,9 @@ export class Showcase {
     const b = document.createElement('div');
     b.className = 'special'; b.style.setProperty('--c', cfg.css);
     const letters = [...cfg.title].map((ch, i) => `<span class="l" style="animation-delay:${i * 45}ms">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
-    b.innerHTML = `<div class="rar">${cfg.rar} · CARD ${n}</div><div>${letters}</div><small>${cfg.sub}</small>`;
+    b.innerHTML = `<div class="rar">${cfg.rar}${n ? ` · CARD ${n}` : ''}</div><div>${letters}</div><small>${cfg.sub}</small>`;
     o.append(flash, b);
-    setTimeout(() => { flash.remove(); b.remove(); }, 2800);
+    setTimeout(() => { flash.remove(); b.remove(); }, cfg.hold || 2800);
   }
 
   build(kind) {
@@ -307,6 +357,7 @@ export class Showcase {
 
   stop() {
     const c = this.ctx;
+    if (this.vic) { this.vic = null; const u = c.sky.mat.uniforms; u.uMix.value = 0; u.uFlash.value = 0; c.camera.position.copy(c.handFrame.position); c.camera.quaternion.copy(c.handFrame.quaternion); c.camera.fov = c.baseFov; c.camera.updateProjectionMatrix(); }
     if (this.follow) {
       const f = this.follow;
       for (const m of this.followHidden || []) m.visible = true;
@@ -336,6 +387,7 @@ export class Showcase {
       if (t - this.follow.t0 > this.follow.dur + 1.2) { this.releaseHover(); this.stop(); } // landing never came (reset): bail out
       else { u.uMix.value = sm(0, 0.8, (t - this.follow.t0) / this.follow.dur) * 0.55; this.updateFollow(t, dt); return true; }
     }
+    if (this.vic) { this.updateVictory(t, dt); return true; }
     if (!this.cur) { u.uFlash.value *= 0.9; return false; }
     const { cfg, t0, start } = this.cur;
     const el = t - t0, k = el / cfg.dur;
