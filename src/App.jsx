@@ -29,6 +29,7 @@ export default function App() {
   const [game, setGame] = useState(null);
   const [log, setLog] = useState([]);
   const [count, setCount] = useState(4);
+  const [safe, setSafe] = useState(() => localStorage.getItem('sb-safe') === '1' || location.search.includes('safe'));
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const [chat, setChat] = useState([]);
@@ -65,6 +66,7 @@ export default function App() {
       avatars: AVATARS,
       onCardClick: (n) => clickRef.current(n),
       onReady: () => setLoading(false),
+      safe,
     });
     scene.reset(startedGame.current);
     sceneRef.current = scene;
@@ -189,6 +191,10 @@ export default function App() {
               <option key={n} value={n}>{n} (you + {n - 1} bots)</option>
             ))}
           </select>
+        </label>
+        <label className="safe">
+          <input type="checkbox" checked={safe} onChange={(e) => { setSafe(e.target.checked); localStorage.setItem('sb-safe', e.target.checked ? '1' : '0'); }} />{' '}
+          Compatibility graphics (use if the table or people are invisible)
         </label>
         <button className="primary big-btn" onClick={start}>Play</button>
       </main>
