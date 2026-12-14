@@ -28,6 +28,7 @@ npm run build   # production build to dist/
 
 ## Changelog
 
+- 0.5.0: Chat panel (bots reply; real player chat comes with online play) and a 20-second turn timer (automatic Change).
 - 0.4.0: First-person real 3D (three.js): you sit at the table, bots sit around it. Calmer hover, wider card spacing, hand wraps to extra rows, unplayable cards stay visible and show a reason when clicked. Ornate unique card art (shine sweep on rare cards), particles (motes, landing bursts, trails, confetti). Fixed clipped direction text and wrong number shown mid-draw.
 - 0.3.0: Favicon, 3D seated opponents, card design that gets bolder the further from 52/53 (tiers 0-4).
 - 0.2.0: 3D table, fanned hand, animated play/draw/change.
