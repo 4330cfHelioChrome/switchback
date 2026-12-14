@@ -11,6 +11,7 @@ const HUMAN = 0;
 const BUSY_MS = 800;
 const COMBO_STEP_MS = 420; // between the cards of a combo
 const ROUND_OPTIONS = [1, 3, 5];
+const showMs = (c) => (isMini(c) ? 4300 : 6800); // how long a card's cinematic holds the table
 
 const AVATARS = [
   null,
@@ -64,7 +65,8 @@ export default function App() {
   const busyTimer = useRef(null);
   const toastTimer = useRef(null);
   const popTimer = useRef(null);
-  const stepTimers = useRef([]);
+  const comboRun = useRef(0);
+  const busyRun = useRef(0);
   const extraDelay = useRef(0);
   const inGame = game !== null;
   const [loading, setLoading] = useState(true);
@@ -72,6 +74,12 @@ export default function App() {
   gameRef.current = game;
   const busyRef = useRef(false);
   busyRef.current = busy;
+
+  // Runs fn once no card cinematic is playing, so a new card never cuts one short.
+  const afterShow = (fn, alive = () => true) => {
+    const tick = () => { if (!alive()) return; if (sceneRef.current?.showBusy?.()) setTimeout(tick, 120); else fn(); };
+    tick();
+  };
 
   const note = (text) => setLog((l) => [text, ...l].slice(0, 5));
   const say = (text) => {
@@ -113,7 +121,7 @@ export default function App() {
 
   function startNextRound() {
     const g = nextRound(game);
-    stepTimers.current.forEach(clearTimeout);
+    comboRun.current++;
     setShowResult(false);
     setSel([]);
     setLog([]);
@@ -153,8 +161,9 @@ export default function App() {
     const w = game.winner;
     const line = w !== HUMAN ? pickLine(AVATARS[w].persona, 'win') || 'gg!' : 'gg, well played!';
     const t1 = setTimeout(() => addChat(w !== HUMAN ? w : 1, line), 800);
-    const t2 = setTimeout(() => setShowResult(true), 5200 + extraDelay.current);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
+    let live = true;
+    const t2 = setTimeout(() => afterShow(() => setShowResult(true), () => live), 2500 + extraDelay.current);
+    return () => { live = false; clearTimeout(t1); clearTimeout(t2); };
   }, [game?.winner]);
 
   // 20-second turn timer: no move in time means automatic Change.
@@ -194,24 +203,31 @@ export default function App() {
     if (event.type === 'play' && event.cards.length > 1) {
       // a combo: the cards land one by one, each step is an intermediate table state
       const p = event.player, cards = event.cards, prev = gameRef.current;
-      stepTimers.current.forEach(clearTimeout);
-      stepTimers.current = cards.slice(0, -1).map((c, i) => setTimeout(() => {
+      // a card with its own cinematic plays it in full before the next card of the combo comes down
+      const id = ++comboRun.current;
+      const alive = () => comboRun.current === id;
+      const run = (i) => {
+        if (!alive()) return;
+        if (i === cards.length - 1) { sceneRef.current?.sync(next, event); showPop(next.lastPlay); return; }
+        const c = cards[i];
         const mid = { ...next, center: c, winner: null, turn: prev.turn, hands: next.hands.map((h, k) => (k === p ? sorted([...h, ...cards.slice(i + 1)]) : h)) };
-        scene?.sync(mid, { type: 'play', player: p, card: c, quick: true });
-      }, i * COMBO_STEP_MS));
-      lead = (cards.length - 1) * COMBO_STEP_MS;
-      stepTimers.current.push(setTimeout(() => { scene?.sync(next, event); showPop(next.lastPlay); }, lead));
+        sceneRef.current?.sync(mid, { type: 'play', player: p, card: c, quick: !isShowcase(c) });
+        setTimeout(() => afterShow(() => run(i + 1), alive), COMBO_STEP_MS);
+      };
+      run(0);
+      lead = cards.slice(0, -1).reduce((t, c) => t + (isShowcase(c) ? showMs(c) : COMBO_STEP_MS), 0); // estimate only
     } else {
       scene?.sync(next, event);
       if (event.type === 'play') showPop(next.lastPlay);
     }
     // rare cards play a longer animation, so everyone waits a little longer
     const tier = event.type === 'play' ? cardMeta(event.card).tier : 0;
-    const extra = lead + (event.type === 'play' && isShowcase(event.card) ? (isMini(event.card) ? 4300 : 6800) : tier === 4 ? 600 : 0);
+    const extra = lead + (event.type === 'play' && isShowcase(event.card) ? showMs(event.card) : tier === 4 ? 600 : 0);
     extraDelay.current = extra;
     setBusy(true);
     clearTimeout(busyTimer.current);
-    busyTimer.current = setTimeout(() => setBusy(false), BUSY_MS + extra);
+    const busyId = ++busyRun.current;
+    busyTimer.current = setTimeout(() => afterShow(() => setBusy(false), () => busyRun.current === busyId), BUSY_MS + extra);
   }
 
   function playEvent(state, next, cards, player) {
@@ -229,7 +245,8 @@ export default function App() {
     const [lo, hi] = PERSONAS[persona].think;
     const think = lo + (hi - lo) * Math.min(1, (d.hard ?? 0.3) + Math.random() * 0.3);
     const startThinking = setTimeout(() => sceneRef.current?.think(who, d.hard ?? 0.3), extraDelay.current);
-    const t = setTimeout(() => {
+    let live = true;
+    const t = setTimeout(() => afterShow(() => {
       const state = applyDecision(game, d);
       const nm = name(who);
       if (d.type === 'play') {
@@ -241,8 +258,8 @@ export default function App() {
         const kind = d.spoil ? 'spoil' : d.type === 'draw' ? 'draw' : null;
         if (kind && Math.random() < (d.spoil ? 0.9 : 0.3)) setTimeout(() => addChat(who, pickLine(persona, kind)), 500);
       }
-    }, think + extraDelay.current);
-    return () => { clearTimeout(t); clearTimeout(startThinking); };
+    }, () => live && gameRef.current === game), think + extraDelay.current);
+    return () => { live = false; clearTimeout(t); clearTimeout(startThinking); };
   }, [game]);
 
   function playHuman(cards) {
