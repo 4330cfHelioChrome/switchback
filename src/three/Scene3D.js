@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { cardMeta, isShowcase } from '../game/cardStyle.js';
 import { CW, CH, makeCard, setOnTop, setFace, sheenTex, applyVisibility, texture } from './cardMesh.js';
 import { Showcase, buildSky } from './showcase.js';
+import { felt, wood, floorTiles } from './textures.js';
 import { makePerson, animatePerson } from './people.js';
 import { buildArrow, Effects } from './fx.js';
 
@@ -36,13 +37,16 @@ class Particles {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
-    const c = document.createElement('canvas'); c.width = c.height = 64;
+    // pixel-art sprite: a 9x9 glint (bright core, cross arms), drawn crisp with nearest filtering
+    const c = document.createElement('canvas'); c.width = c.height = 9;
     const x = c.getContext('2d');
-    const rg = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.35, 'rgba(255,255,255,.6)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = rg; x.fillRect(0, 0, 64, 64);
+    const px = (px_, py, a) => { x.fillStyle = `rgba(255,255,255,${a})`; x.fillRect(px_, py, 1, 1); };
+    px(4, 4, 1); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(4 + dx, 4 + dy, 1);
+    for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) px(4 + dx, 4 + dy, 0.8);
+    for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3], [1, 1], [-1, -1], [1, -1], [-1, 1]]) px(4 + dx, 4 + dy, 0.45);
+    const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     this.points = new THREE.Points(g, new THREE.PointsMaterial({
-      size: 0.11, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true,
+      size: 0.15, map: tex, vertexColors: true, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
     this.points.frustumCulled = false;
@@ -88,7 +92,8 @@ class Particles {
 const hueColor = (hue, l = 0.6) => new THREE.Color().setHSL(((hue % 360) + 360) % 360 / 360, 1, l);
 
 export class Scene3D {
-  constructor(canvas, overlay, { avatars, onCardClick }) {
+  constructor(canvas, overlay, { avatars, onCardClick, onReady }) {
+    this.onReady = onReady;
     this.canvas = canvas;
     this.overlay = overlay;
     this.avatars = avatars;
@@ -159,16 +164,16 @@ export class Scene3D {
 
   buildRoom() {
     const std = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), std(0x16221c));
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), std(0x6a7a72)); floor.material.map = floorTiles();
     floor.rotation.x = -Math.PI / 2; floor.position.y = -1.1; floor.receiveShadow = true; this.scene.add(floor);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R, 0.2, 72), std(0x2f6b50, 0.95));
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R, 0.2, 72), std(0x2f6b50, 0.95)); top.material.map = felt();
     top.position.y = -0.1; top.receiveShadow = true; this.scene.add(top);
     this.tableMat = top.material; this.tableBase = top.material.color.clone();
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R, 0.1, 14, 72), std(0x4a3424, 0.5));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R, 0.1, 14, 72), std(0x6a4a34, 0.5)); rim.material.map = wood(24, 1);
     rim.rotation.x = Math.PI / 2; rim.castShadow = true; this.scene.add(rim);
     const trimRing = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R - 0.25, 0.012, 6, 96), new THREE.MeshBasicMaterial({ color: 0xe8c36a }));
     trimRing.rotation.x = Math.PI / 2; trimRing.position.y = 0.004; this.scene.add(trimRing);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 24), std(0x2a2018, 0.6));
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.0, 24), std(0x4a3a2c, 0.6)); leg.material.map = wood(4, 2);
     leg.position.y = -0.7; this.scene.add(leg);
     // direction arrow
     this.arrow = buildArrow();
@@ -325,6 +330,11 @@ export class Scene3D {
     this.syncDeck();
     this.updateTags();
     this.prewarm();
+    // compile every shader program before the first visible frame (otherwise lit objects pop in after seconds of black)
+    const done = () => { if (this._readyDone) return; this._readyDone = true; this.onReady?.(); };
+    const p = this.renderer.compileAsync ? this.renderer.compileAsync(this.scene, this.camera) : Promise.resolve();
+    p.catch(() => {}).then(() => setTimeout(done, 250));
+    setTimeout(done, 6000);
   }
 
   syncDeck() {
