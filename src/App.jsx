@@ -200,10 +200,9 @@ export default function App() {
     note(text);
     const scene = sceneRef.current;
     let lead = 0;
-    if (event.type === 'play' && event.cards.length > 1) {
-      // a combo: the cards land one by one, each step is an intermediate table state
+    if (event.type === 'play' && event.cards.length > 1 && !event.cards.some(isShowcase)) {
+      // a plain combo: the cards land one by one (with cinematic cards, they rise together in one sync instead), each step is an intermediate table state
       const p = event.player, cards = event.cards, prev = gameRef.current;
-      // a card with its own cinematic plays it in full before the next card of the combo comes down
       const id = ++comboRun.current;
       const alive = () => comboRun.current === id;
       const run = (i) => {
@@ -218,7 +217,9 @@ export default function App() {
       lead = cards.slice(0, -1).reduce((t, c) => t + (isShowcase(c) ? showMs(c) : COMBO_STEP_MS), 0); // estimate only
     } else {
       scene?.sync(next, event);
-      if (event.type === 'play') showPop(next.lastPlay);
+      // after a cinematic, so the popup never covers it
+      if (event.type === 'play') { if (event.cards.some(isShowcase)) setTimeout(() => afterShow(() => showPop(next.lastPlay)), 300); else showPop(next.lastPlay); }
+      if (event.type === 'play' && event.cards.length > 1) lead = 1500 * (event.cards.length - 1); // estimate: the mixed cinematic runs longer
     }
     // rare cards play a longer animation, so everyone waits a little longer
     const tier = event.type === 'play' ? cardMeta(event.card).tier : 0;
@@ -265,6 +266,7 @@ export default function App() {
   function playHuman(cards) {
     const next = playCards(game, cards);
     setSel([]);
+    setToast(null);
     commit(next, playEvent(game, next, cards, HUMAN), playText('You', cards, next.lastPlay));
   }
 
