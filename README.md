@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/hero.png" alt="SwitchBack" width="360"></p>
+<p align="center"><img src="docs/hero-wide.png" alt="SwitchBack" width="900"></p>
 
 # SwitchBack
 
@@ -31,6 +31,7 @@ npm run build   # production build to dist/
 
 ## Changelog
 
+- 0.7.0: Wide README banner; hand cards tilt toward the mouse when it is near; cards ~15% smaller with larger corner numbers.
 - 0.6.0: Rounded 3D cards, better 3D arrow (extruded, glowing, flowing chevrons), detailed people (faces, blinking, moods, jointed arms, outfits, accessories, shadows), tier 5 "mythic" cards (1, 2, 103, 104) and bigger glow/sparkle scaling toward the extremes. Playing a mythic card triggers a cinematic effect (spin, shockwaves, light pillar, fireworks, snow/embers, screen flash, title banner). Chat starts collapsed.
 - 0.5.0: Chat panel (bots reply; real player chat comes with online play) and a 20-second turn timer (automatic Change).
 - 0.4.0: First-person real 3D (three.js): you sit at the table, bots sit around it. Calmer hover, wider card spacing, hand wraps to extra rows, unplayable cards stay visible and show a reason when clicked. Ornate unique card art (shine sweep on rare cards), particles (motes, landing bursts, trails, confetti). Fixed clipped direction text and wrong number shown mid-draw.
