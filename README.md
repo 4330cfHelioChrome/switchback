@@ -30,12 +30,14 @@ npm run build   # production build to dist/
 | `src/three/fx.js` | Direction arrow and one-shot effects. |
 | `src/three/showcase.js` | Per-card cinematics for 1-5 and 100-104 (follow camera, landing camera, effects, sky). |
 | `src/three/pixelfx.js` | Pixel-art sprite particles (snow, embers, flames, coins, sparks, rain, ash, ice shards), generated at runtime. |
+| `src/three/cardThemes.js` | Theme art painted on the faces of cards 1-5 and 100-104. |
 | `src/audio.js` | Synthesized sound effects (WebAudio). |
 | `src/three/textures.js` | Procedural canvas textures (felt, wood, fabric, ice, lava, coin). |
 | `src/three/props3d.js` | Procedural 3D props (ice clusters, frost glaze, aurora, storm clouds, lightning, meteor rocks, craters, sun, gold coins). |
 
 ## Changelog
 
+- 0.16.0: The ten extreme cards now show their theme on the card face (`cardThemes.js`): ice snowflake (1), aurora (2), blizzard (3), glacier (4), shattered frost (5), gold coins (100), lightning (101), meteors (102), flames (103), supernova (104), each with a title ribbon.
 - 0.15.0: The card that ends the game now triggers its own cinematic after its landing effect: gold VICTORY with an orbiting camera, fireworks, confetti, light pillar, fanfare and vibration when you win; when a bot wins the camera pushes in on the winner with a blue "NAME WINS" banner. Your hand now slides out of the picture while any cinematic plays and slides back afterwards.
 - 0.14.0: "Juice" pass for the ten extreme cards. Impact now has a hit-stop followed by slow-motion, a bigger screen punch, white speed lines, a colored vignette, four shockwave rings, glowing floor cracks, a much bigger particle burst, phone vibration and a card-specific explosion (ice shatters, blizzard gust, coin burst, four instant lightning bolts, a six-meteor volley, a fireball burst). The title slams in letter by letter with a MYTHIC / LEGENDARY rarity line. All-new synthesized sound (`audio.js`, no files): card swish and thud, draw, change, deal, a turn ping, win and lose jingles, a rising charge-up while the card floats, and a themed impact sound for every extreme card. Speaker button (top right) mutes.
 - 0.13.0: The hand now has its own fixed camera and is drawn in a second pass, so your cards stay visible (and clickable) during every effect and cinematic. The floating showcase card now turns toward the camera smoothly instead of snapping. Bots no longer seem to take cards from the deck when they play: their fan refills in place, cards only fly from the deck on the deal or when that bot draws, and old center cards visibly fly back into the deck.
