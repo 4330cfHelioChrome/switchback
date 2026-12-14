@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { cardMeta, isShowcase } from '../game/cardStyle.js';
 import { CW, CH, makeCard, setOnTop, setFace, sheenTex, applyVisibility, texture } from './cardMesh.js';
-import { Showcase, buildSky } from './showcase.js';
+import { Showcase, SHOWS, buildSky } from './showcase.js';
 import { sfx } from '../audio.js';
 import { felt, wood, floorTiles } from './textures.js';
 import { makePerson, animatePerson } from './people.js';
@@ -139,7 +139,7 @@ export class Scene3D {
     this.shakeAmp = 0;
     this.fovPunch = null;
     this.sway = null;
-    this.rainUntil = 0;
+    this.rainUntil = 0; this.handOff = 0; this.pendingVictory = null;
     this.sun = sun;
     this.sky = buildSky();
     this.scene.add(this.sky.mesh);
@@ -195,7 +195,7 @@ export class Scene3D {
   }
 
   resetState() {
-    this.showcase?.stop();
+    this.showcase?.stop(); this.pendingVictory = null;
     // dispose previous game objects
     for (const o of [...(this.cards || [])]) this.scene.remove(o);
     for (const p of this.persons || []) if (p) this.scene.remove(p);
@@ -438,7 +438,7 @@ export class Scene3D {
       else if (ev.type === 'change') sfx.play('change');
     } else sfx.play('deal');
     if (ev && (ev.type === 'play' || ev.type === 'draw') && this.persons[ev.player]) this.persons[ev.player].userData.act = { t0: this.clock.elapsedTime };
-    if (game.winner !== null) this.confettiUntil = this.clock.elapsedTime + 6;
+    if (game.winner !== null) { this.confettiUntil = this.clock.elapsedTime + 6; if (ev?.type === 'play') this.pendingVictory = game.winner; }
     if (ev?.type === 'play' || ev?.type === 'draw' || ev?.type === 'change') {
       this.bubble(ev.player, ev.type === 'play' ? `${ev.card}!` : ev.type === 'draw' ? '+1' : '⇅');
     }
@@ -628,6 +628,11 @@ export class Scene3D {
             const meta = cardMeta(u.n);
             if (meta.tier >= 1) this.particles.emit(new THREE.Vector3(m.position.x, 0.08, m.position.z), meta.tier === 1 ? 10 : 26 + meta.tier * 24, { color: hueColor(meta.hue), speed: 1.4 + meta.tier * 0.35, life: 0.9 + meta.tier * 0.12, spread: 1.4, up: 0.5 });
             this.landFx(u.n);
+            if (this.pendingVictory != null) { // the winning card: play the victory cinematic after its own effect
+              const w = this.pendingVictory; this.pendingVictory = null;
+              const wait = isShowcase(u.n) ? SHOWS[u.n].dur * 1000 + 250 : meta.tier >= 3 ? 1000 : 500;
+              setTimeout(() => { if (this.game?.winner === w) this.showcase.victory(w); }, wait);
+            }
           } else if (u.fresh) {
             u.fresh = false;
             if (cardMeta(u.n).tier >= 2) this.particles.emit(m.position, 14, { color: 0xffd96a, speed: 0.8, life: 0.7, gravity: -0.6, spread: 0.6 });
@@ -730,6 +735,10 @@ export class Scene3D {
     if (this.quality < 2 && (this.frame < 8 || this.frame % every === 0)) this.renderer.shadowMap.needsUpdate = true;
     this.slow = this.slow * 0.97 + dt * 0.03;
     if (this.frame > 120 && this.frame % 60 === 0 && this.slow > 0.032 && this.quality < 2) this.lowerQuality();
+    // the hand slides out of the picture while a cinematic plays
+    this.handOff += ((this.showcase.active ? 1 : 0) - this.handOff) * Math.min(1, raw * 7);
+    this.handCam.position.copy(this.handFrame.position).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.handFrame.quaternion), this.handOff * 1.9);
+    this.handCam.updateMatrixWorld(true);
     this.renderer.render(this.scene, this.camera);
     const bg = this.scene.background; this.scene.background = null; // second pass must not repaint the background
     this.renderer.autoClear = false; this.renderer.clearDepth(); this.renderer.render(this.scene, this.handCam); this.renderer.autoClear = true;
