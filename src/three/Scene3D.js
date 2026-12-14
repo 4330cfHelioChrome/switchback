@@ -92,8 +92,8 @@ class Particles {
 const hueColor = (hue, l = 0.6) => new THREE.Color().setHSL(((hue % 360) + 360) % 360 / 360, 1, l);
 
 export class Scene3D {
-  constructor(canvas, overlay, { avatars, onCardClick, onReady }) {
-    this.onReady = onReady;
+  constructor(canvas, overlay, { avatars, onCardClick, onReady, safe = false }) {
+    this.onReady = onReady; this.safe = safe;
     this.canvas = canvas;
     this.overlay = overlay;
     this.avatars = avatars;
@@ -103,7 +103,14 @@ export class Scene3D {
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false; // refreshed every few frames (see tick)
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Graphics fallback chain (0 full, 1 no shadows, 2 simple lighting, 3 unlit). Triggered by shader errors or by a
+    // self-check that finds the table missing from the picture.
+    this.fallback = 0; this._fbBusy = false; this._checkAt = 0;
+    this.renderer.debug.onShaderError = (gl, program) => {
+      console.error('Shader error:', (gl.getProgramInfoLog(program) || '').slice(0, 300));
+      if (!this._fbBusy) { this._fbBusy = true; setTimeout(() => { this._fbBusy = false; this.downgrade('shader error'); }, 0); }
+    };
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x2b3a48);
     this.camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 60);
@@ -329,6 +336,7 @@ export class Scene3D {
     this.layoutHand(false);
     this.syncDeck();
     this.updateTags();
+    if (this.safe) { this.fallback = 1; this.renderer.shadowMap.enabled = false; this.sun.castShadow = false; this.fallback = 2; this.simplifyMaterials(); }
     this.prewarm();
     // compile every shader program before the first visible frame (otherwise lit objects pop in after seconds of black)
     const done = () => { if (this._readyDone) return; this._readyDone = true; this.onReady?.(); };
@@ -425,9 +433,10 @@ export class Scene3D {
     const c = hueColor(meta.hue, 0.6), t = this.clock.elapsedTime;
     const origin = new THREE.Vector3(0, 0, 0);
     // the further from 52/53, the stronger the camera move: tiny nudge -> sway -> push-in + shake
-    const amt = [0, 1.2, 2.5, 4, 6, 8][meta.tier];
+    const amt = [0, 1.2, 2.5, 4, 6, 8][meta.tier] * (n % 3 === 0 ? -0.8 : 1); // some cards push in, some pull out
     this.fovPunch = { t0: t, dur: 0.35 + meta.tier * 0.08, amt };
-    if (meta.tier >= 2) this.sway = { t0: t, dur: 0.6 + meta.tier * 0.15, amp: 0.02 * meta.tier };
+    // each number picks its own move: drift, bob, roll, pan or push, in its own direction and speed
+    this.sway = { t0: t, dur: (0.6 + meta.tier * 0.15) * (0.85 + (n % 4) * 0.1), amp: 0.012 * meta.tier * (0.8 + (n % 5) * 0.12), kind: n % 5, dir: n % 2 ? 1 : -1 };
     if (meta.tier >= 2) this.shakeAmp = Math.max(this.shakeAmp, 0.006 * meta.tier);
     this.fx.ring(origin, c, { size: 1 + meta.tier * 0.5 });
     if (meta.tier < 3) return;
@@ -480,6 +489,51 @@ export class Scene3D {
     const entry = { key: `b${player}`, el, player, born: performance.now() };
     this.labels.push(entry);
     setTimeout(() => { el.remove(); this.labels = this.labels.filter((l) => l !== entry); }, 1600);
+  }
+
+  downgrade(why) {
+    if (this.fallback >= 3) return;
+    this.fallback++;
+    console.warn(`Graphics fallback ${this.fallback}: ${why}`);
+    if (this.fallback === 1) {
+      this.renderer.shadowMap.enabled = false; this.sun.castShadow = false;
+      this.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    } else this.simplifyMaterials();
+    this._checkAt = this.frame + 90;
+    if (!this._fbNote) {
+      this._fbNote = document.createElement('div'); this._fbNote.className = 'fbnote'; this.overlay.appendChild(this._fbNote);
+    }
+    this._fbNote.textContent = `Compatibility graphics mode ${this.fallback}`;
+  }
+  simplifyMaterials() {
+    const C = this.fallback >= 3 ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
+    this._conv = this._conv || new Map();
+    const conv = (m) => {
+      if (!m || !(m.isMeshStandardMaterial || (this.fallback >= 3 && m.isMeshLambertMaterial))) return m;
+      if (this._conv.has(m)) return this._conv.get(m);
+      const o = { color: m.color, map: m.map, transparent: m.transparent, opacity: m.opacity, side: m.side, blending: m.blending, depthWrite: m.depthWrite };
+      if (this.fallback < 3) { o.flatShading = m.flatShading; o.emissive = m.emissive; o.emissiveMap = m.emissiveMap; o.emissiveIntensity = m.emissiveIntensity; }
+      else { o.color = m.color.clone(); if (m.emissive) o.color.add(m.emissive.clone().multiplyScalar(m.emissiveIntensity ?? 1)); o.color.r = Math.min(1, o.color.r); o.color.g = Math.min(1, o.color.g); o.color.b = Math.min(1, o.color.b); }
+      const n = new C(o); this._conv.set(m, n);
+      if (this.tableMat === m) { this.tableMat = n; }
+      return n;
+    };
+    this.scene.traverse((o) => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material); });
+    this._convTick = true;
+  }
+
+  // Self-check: the felt (green) must be visible at a known spot; a sky-colored pixel there means lit objects failed to draw.
+  checkPicture() {
+    if (this.showcase.active || this.frame < this._checkAt || this.frame < 100) return;
+    this._checkAt = this.frame + 120;
+    const gl = this.renderer.getContext(), c = this.renderer.domElement;
+    const v = new THREE.Vector3(1.2, 0, 0.4).project(this.camera);
+    const x = Math.round(((v.x + 1) / 2) * c.width), y = Math.round(((v.y + 1) / 2) * c.height);
+    const px = new Uint8Array(4);
+    gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const green = px[1] > px[2] + 6 && px[1] > px[0] + 6;
+    if (!green && this.fallback < 3 && !this.tableCheckOk) this.downgrade(`table not visible (pixel ${px[0]},${px[1]},${px[2]})`);
+    else if (green) this.tableCheckOk = true;
   }
 
   lowerQuality() {
@@ -593,10 +647,17 @@ export class Scene3D {
     const swaying = !controlled && this.sway && t - this.sway.t0 < this.sway.dur;
     if (controlled) { /* showcase drives the camera */ } else if (this.shakeAmp > 0.0015 || swaying) {
       const a = this.shakeAmp;
-      let sx = 0, yaw = 0;
-      if (swaying) { const k = (t - this.sway.t0) / this.sway.dur; sx = Math.sin(Math.PI * 2 * k) * Math.sin(Math.PI * k) * this.sway.amp * 6; yaw = -sx * 0.1; }
-      this.camera.position.set(this.handFrame.position.x + sx + rnd(-a, a), this.handFrame.position.y + rnd(-a, a), this.handFrame.position.z + rnd(-a, a));
-      this.camera.quaternion.copy(this.handFrame.quaternion).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rnd(-a, a) * 0.3)));
+      let sx = 0, sy = 0, sz = 0, yaw = 0, roll = 0;
+      if (swaying) {
+        const S = this.sway, k = (t - S.t0) / S.dur, w = Math.sin(Math.PI * 2 * k) * Math.sin(Math.PI * k) * S.amp * 6 * S.dir, e = Math.sin(Math.PI * k) * S.amp * 6;
+        if (S.kind === 0) { sx = w; yaw = -w * 0.1; }
+        else if (S.kind === 1) { sy = e * 0.5 * S.dir; }
+        else if (S.kind === 2) { roll = w * 0.12; }
+        else if (S.kind === 3) { yaw = w * 0.12; }
+        else { sz = -e * 0.8 * S.dir; }
+      }
+      this.camera.position.set(this.handFrame.position.x + sx + rnd(-a, a), this.handFrame.position.y + sy + rnd(-a, a), this.handFrame.position.z + sz + rnd(-a, a));
+      this.camera.quaternion.copy(this.handFrame.quaternion).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, roll + rnd(-a, a) * 0.3)));
       this.shakeAmp *= Math.pow(0.04, dt);
       if (!swaying) this.sway = null;
     } else if (this.shakeAmp !== 0) {
@@ -636,10 +697,13 @@ export class Scene3D {
 
     // shadows refresh every few frames (people move slowly); adapt quality if frames are slow
     const every = this.quality === 0 ? 3 : 8;
-    if (this.quality < 2 && this.frame % every === 0) this.renderer.shadowMap.needsUpdate = true;
+    // the shadow map must exist before the first lit draw (an unrendered one makes every lit object fail to draw on real GPUs)
+    if (this.quality < 2 && (this.frame < 8 || this.frame % every === 0)) this.renderer.shadowMap.needsUpdate = true;
     this.slow = this.slow * 0.97 + dt * 0.03;
     if (this.frame > 120 && this.frame % 60 === 0 && this.slow > 0.032 && this.quality < 2) this.lowerQuality();
     this.renderer.render(this.scene, this.camera);
+    if (this.fallback < 3 && !this.tableCheckOk) this.checkPicture();
+    if (this._convTick && this.frame % 40 === 0) this.simplifyMaterials(); // props created later (ice, rocks, coins) get converted too
 
     // project labels
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
