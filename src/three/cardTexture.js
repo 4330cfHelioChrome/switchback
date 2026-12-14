@@ -257,8 +257,10 @@ export function drawCardBack(ctx) {
 
 export function makeCardCanvas(n) {
   const c = document.createElement('canvas');
-  c.width = W; c.height = H;
+  const k = n && hasTheme(n) ? 2 : 1; // the ten themed cards are painted at double resolution for crisp art
+  c.width = W * k; c.height = H * k;
   const ctx = c.getContext('2d');
+  ctx.scale(k, k);
   if (n) drawCardFace(ctx, n); else drawCardBack(ctx);
   return c;
 }
