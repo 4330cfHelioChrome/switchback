@@ -1,20 +1,24 @@
 import { sfx } from './audio.js';
 import { useEffect, useRef, useState } from 'react';
-import { createGame, isPlayable, canDraw, playCard, change, drawCard, MIN_PLAYERS, MAX_PLAYERS, TURN_SECONDS } from './game/rules.js';
-import { botMove } from './game/bot.js';
+import {
+  createGame, isPlayable, isReverse, canDraw, playCards, change, drawCard, nextRound, isMatchOver, matchLeader,
+  chainMult, playPoints, MIN_PLAYERS, MAX_PLAYERS, TURN_SECONDS,
+} from './game/rules.js';
+import { botDecide, applyDecision, PERSONAS } from './game/bot.js';
 import { cardMeta, isShowcase, isMini } from './game/cardStyle.js';
 
 const HUMAN = 0;
-const BOT_DELAY_MS = 1200;
 const BUSY_MS = 800;
+const COMBO_STEP_MS = 420; // between the cards of a combo
+const ROUND_OPTIONS = [1, 3, 5];
 
 const AVATARS = [
   null,
-  { name: 'Mina', skin: 0xf1c9a5, hair: 0x2b1b14, style: 'long', shirt: 0xc0392b, outfit: 'jacket' },
-  { name: 'Jun', skin: 0xd9a47a, hair: 0x161616, style: 'short', shirt: 0x2e86c1, outfit: 'shirt', acc: 'glasses' },
-  { name: 'Rex', skin: 0x8d5a3b, hair: 0x0e0e0e, style: 'cap', shirt: 0x27ae60, outfit: 'hoodie' },
-  { name: 'Ava', skin: 0xf6d9c0, hair: 0xc9822b, style: 'long', shirt: 0x8e44ad, outfit: 'shirt', acc: 'glasses' },
-  { name: 'Kai', skin: 0xb87b53, hair: 0x3a2a1a, style: 'short', shirt: 0xe67e22, outfit: 'hoodie', acc: 'headphones' },
+  { name: 'Mina', persona: 'steady', skin: 0xf1c9a5, hair: 0x2b1b14, style: 'long', shirt: 0xc0392b, outfit: 'jacket' },
+  { name: 'Jun', persona: 'cautious', skin: 0xd9a47a, hair: 0x161616, style: 'short', shirt: 0x2e86c1, outfit: 'shirt', acc: 'glasses' },
+  { name: 'Rex', persona: 'aggro', skin: 0x8d5a3b, hair: 0x0e0e0e, style: 'cap', shirt: 0x27ae60, outfit: 'hoodie' },
+  { name: 'Ava', persona: 'trickster', skin: 0xf6d9c0, hair: 0xc9822b, style: 'long', shirt: 0x8e44ad, outfit: 'shirt', acc: 'glasses' },
+  { name: 'Kai', persona: 'chill', skin: 0xb87b53, hair: 0x3a2a1a, style: 'short', shirt: 0xe67e22, outfit: 'hoodie', acc: 'headphones' },
 ];
 const REPLIES = {
   1: ['Hi!', 'Nice move.', 'Not for long.', 'Hmm, tricky.', 'gl hf'],
@@ -23,15 +27,31 @@ const REPLIES = {
   4: ['Thanks!', 'Oh no.', 'I have a plan.', 'Haha.', 'We will see.'],
   5: ['Focus.', 'Lol.', 'Careful with that.', 'Interesting.', 'Fair enough.'],
 };
+// What each personality says about its own moves.
+const LINES = {
+  steady: { combo: ['Nice and tidy.', 'In order.'], reverse: ['Exactly ten.', 'By the book.'], draw: ['Hmm.', 'One more.'], spoil: ['Not so fast.'], win: ['Steady wins.'] },
+  cautious: { combo: ['Oh! That worked.', 'Phew.'], reverse: ['Is that allowed? Yes.', 'Careful...'], draw: ['Better safe.', 'Just in case.'], spoil: ['Sorry!'], win: ['I... won?'] },
+  aggro: { combo: ['COMBO!', 'Take that!', 'Boom!'], reverse: ['Backwards. Deal with it.'], draw: ['Ugh.', 'Whatever.'], spoil: ['Nope.'], win: ['Too easy!'] },
+  trickster: { combo: ['Ta-da!', 'Magic.'], reverse: ['Surprise!', 'Hehe, reverse.', 'Did not see that coming?'], draw: ['All part of the plan.'], spoil: ['Oops, turned it around~', 'Not today!'], win: ['Gotcha!'] },
+  chill: { combo: ['Oh nice, a combo.', 'Cool cool.'], reverse: ['Wait, that counts?', 'Lucky.'], draw: ['Eh.', 'Sure.'], spoil: ['Whoops.'], win: ['Oh hey, I won.'] },
+};
+const pickLine = (persona, kind) => { const l = LINES[persona]?.[kind]; return l ? l[Math.floor(Math.random() * l.length)] : null; };
 const name = (i) => (i === HUMAN ? 'You' : AVATARS[i].name);
+const sorted = (h) => [...h].sort((a, b) => a - b);
+const num = (v) => (v < 0 ? `−${-v}` : `${v}`); // true minus sign
+const signed = (v) => (v > 0 ? `+${v}` : num(v));
 
 export default function App() {
   const [game, setGame] = useState(null);
   const [log, setLog] = useState([]);
   const [count, setCount] = useState(4);
+  const [rounds, setRounds] = useState(() => Number(localStorage.getItem('sb-rounds')) || 3);
   const [safe, setSafe] = useState(() => localStorage.getItem('sb-safe') === '1' || location.search.includes('safe'));
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
+  const [pop, setPop] = useState(null); // combo / chain / reverse popup
+  const [sel, setSel] = useState([]); // cards picked for a combo
+  const [showResult, setShowResult] = useState(false);
   const [chat, setChat] = useState([]);
   const [chatText, setChatText] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
@@ -43,6 +63,8 @@ export default function App() {
   const clickRef = useRef(() => {});
   const busyTimer = useRef(null);
   const toastTimer = useRef(null);
+  const popTimer = useRef(null);
+  const stepTimers = useRef([]);
   const extraDelay = useRef(0);
   const inGame = game !== null;
   const [loading, setLoading] = useState(true);
@@ -55,7 +77,7 @@ export default function App() {
   const say = (text) => {
     setToast(text);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2000);
+    toastTimer.current = setTimeout(() => setToast(null), 2200);
   };
 
   // Create / destroy the 3D scene when a game starts or ends.
@@ -73,17 +95,29 @@ export default function App() {
       });
       scene.reset(startedGame.current);
       sceneRef.current = scene;
-      if (location.search.includes('debug')) window.__scene = scene;
+      if (location.search.includes('debug')) { window.__scene = scene; window.__app = { get game() { return gameRef.current; }, setGame }; }
     });
     return () => { dead = true; scene?.dispose(); sceneRef.current = null; };
   }, [inGame]);
 
   function start() {
     sfx.unlock();
-    const g = createGame(count);
+    const g = createGame(count, Math.random, { round: 1, rounds, totals: Array(count).fill(0) });
     startedGame.current = g;
     setLog([]);
     setChat([]);
+    setSel([]);
+    setShowResult(false);
+    setGame(g);
+  }
+
+  function startNextRound() {
+    const g = nextRound(game);
+    stepTimers.current.forEach(clearTimeout);
+    setShowResult(false);
+    setSel([]);
+    setLog([]);
+    sceneRef.current?.reset(g);
     setGame(g);
   }
 
@@ -110,13 +144,17 @@ export default function App() {
   useEffect(() => { if (game && game.winner === null && game.turn === HUMAN) sfx.play('turn'); }, [game?.turn, game?.winner]);
   useEffect(() => { if (game && game.winner !== null) sfx.play(game.winner === HUMAN ? 'win' : 'lose'); }, [game?.winner]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ block: 'end' }); }, [chat, chatOpen]);
+  useEffect(() => { sceneRef.current?.setSelected(sel); }, [sel]);
+  useEffect(() => { setSel([]); }, [game?.turn, game?.center]);
 
-  // Bots congratulate when the game ends.
+  // Round over: bots react, then the results panel opens once the victory cinematic has had its moment.
   useEffect(() => {
-    if (game && game.winner !== null) {
-      const bot = game.winner !== HUMAN ? game.winner : 1;
-      setTimeout(() => addChat(bot, game.winner === HUMAN ? 'gg, well played!' : 'gg!'), 800);
-    }
+    if (!game || game.winner === null) return;
+    const w = game.winner;
+    const line = w !== HUMAN ? pickLine(AVATARS[w].persona, 'win') || 'gg!' : 'gg, well played!';
+    const t1 = setTimeout(() => addChat(w !== HUMAN ? w : 1, line), 800);
+    const t2 = setTimeout(() => setShowResult(true), 5200 + extraDelay.current);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [game?.winner]);
 
   // 20-second turn timer: no move in time means automatic Change.
@@ -137,44 +175,109 @@ export default function App() {
     return () => clearInterval(id);
   }, [game, busy, loading]);
 
+  function showPop(lp) {
+    const lines = [];
+    if (lp.cards.length > 1) lines.push(`COMBO ×${lp.cards.length}`);
+    if (lp.reverse) lines.push('REVERSE');
+    if (lp.chain > 1) lines.push(`CHAIN ×${chainMult(lp.chain).toFixed(1)}`);
+    if (!lines.length && lp.player !== HUMAN) return; // plain bot plays stay quiet
+    setPop({ key: Date.now(), lines, pts: lp.points, who: lp.player, big: lines.length > 1 || lp.cards.length >= 3 });
+    clearTimeout(popTimer.current);
+    popTimer.current = setTimeout(() => setPop(null), 1700);
+  }
+
   function commit(next, event, text) {
     setGame(next);
-    sceneRef.current?.sync(next, event);
     note(text);
+    const scene = sceneRef.current;
+    let lead = 0;
+    if (event.type === 'play' && event.cards.length > 1) {
+      // a combo: the cards land one by one, each step is an intermediate table state
+      const p = event.player, cards = event.cards, prev = gameRef.current;
+      stepTimers.current.forEach(clearTimeout);
+      stepTimers.current = cards.slice(0, -1).map((c, i) => setTimeout(() => {
+        const mid = { ...next, center: c, winner: null, turn: prev.turn, hands: next.hands.map((h, k) => (k === p ? sorted([...h, ...cards.slice(i + 1)]) : h)) };
+        scene?.sync(mid, { type: 'play', player: p, card: c, quick: true });
+      }, i * COMBO_STEP_MS));
+      lead = (cards.length - 1) * COMBO_STEP_MS;
+      stepTimers.current.push(setTimeout(() => { scene?.sync(next, event); showPop(next.lastPlay); }, lead));
+    } else {
+      scene?.sync(next, event);
+      if (event.type === 'play') showPop(next.lastPlay);
+    }
     // rare cards play a longer animation, so everyone waits a little longer
     const tier = event.type === 'play' ? cardMeta(event.card).tier : 0;
-    const extra = event.type === 'play' && isShowcase(event.card) ? (isMini(event.card) ? 4300 : 6800) : tier === 4 ? 600 : 0;
+    const extra = lead + (event.type === 'play' && isShowcase(event.card) ? (isMini(event.card) ? 4300 : 6800) : tier === 4 ? 600 : 0);
     extraDelay.current = extra;
     setBusy(true);
     clearTimeout(busyTimer.current);
     busyTimer.current = setTimeout(() => setBusy(false), BUSY_MS + extra);
   }
 
-  // Bots move automatically after a short delay.
+  function playEvent(state, next, cards, player) {
+    const lp = next.lastPlay;
+    return { type: 'play', player, card: cards[cards.length - 1], cards, reverse: lp.reverse, chain: lp.chain, points: lp.points };
+  }
+  const playText = (who, cards, lp) =>
+    `${who} played ${cards.length > 1 ? `${cards[0]}→${cards[cards.length - 1]}` : cards[0]}${lp.reverse ? ' (reverse)' : ''} +${lp.points}`;
+
+  // Bots think (longer when torn, depending on personality), then move.
   useEffect(() => {
     if (!game || game.winner !== null || game.turn === HUMAN) return;
+    const who = game.turn, persona = AVATARS[who].persona;
+    const d = botDecide(game, persona);
+    const [lo, hi] = PERSONAS[persona].think;
+    const think = lo + (hi - lo) * Math.min(1, (d.hard ?? 0.3) + Math.random() * 0.3);
+    const startThinking = setTimeout(() => sceneRef.current?.think(who, d.hard ?? 0.3), extraDelay.current);
     const t = setTimeout(() => {
-      const { state, action } = botMove(game);
-      const who = name(game.turn);
-      commit(
-        state,
-        { type: action.type, player: game.turn, card: action.card },
-        action.type === 'play' ? `${who} played ${action.card}`
-          : action.type === 'draw' ? `${who} drew a card` : `${who} changed direction`
-      );
-    }, BOT_DELAY_MS + extraDelay.current);
-    return () => clearTimeout(t);
+      const state = applyDecision(game, d);
+      const nm = name(who);
+      if (d.type === 'play') {
+        commit(state, playEvent(game, state, d.cards, who), playText(nm, d.cards, state.lastPlay));
+        const kind = d.reverse ? 'reverse' : d.cards.length > 1 ? 'combo' : null;
+        if (kind && Math.random() < 0.45) setTimeout(() => addChat(who, pickLine(persona, kind)), 700 + (d.cards.length - 1) * COMBO_STEP_MS);
+      } else {
+        commit(state, { type: d.type, player: who }, d.type === 'draw' ? `${nm} drew a card` : `${nm} changed direction`);
+        const kind = d.spoil ? 'spoil' : d.type === 'draw' ? 'draw' : null;
+        if (kind && Math.random() < (d.spoil ? 0.9 : 0.3)) setTimeout(() => addChat(who, pickLine(persona, kind)), 500);
+      }
+    }, think + extraDelay.current);
+    return () => { clearTimeout(t); clearTimeout(startThinking); };
   }, [game]);
 
-  // Clicking a card in 3D. Unplayable cards stay visible; they just explain why not.
+  function playHuman(cards) {
+    const next = playCards(game, cards);
+    setSel([]);
+    commit(next, playEvent(game, next, cards, HUMAN), playText('You', cards, next.lastPlay));
+  }
+
+  // Clicking a card in 3D. A card that can start a combo is picked first: tap the next card to add it,
+  // tap the last picked card again to play. Unplayable cards just explain why not.
   clickRef.current = (n) => {
     if (!game || game.winner !== null || busy) return;
     if (game.turn !== HUMAN) return say("It's not your turn.");
+    const hand = game.hands[HUMAN];
+    const step = game.direction === 'ascending' ? 1 : -1;
+    if (sel.length) {
+      const last = sel[sel.length - 1];
+      if (n === last) return playHuman(sel);
+      if (n === last + step) {
+        const s2 = [...sel, n];
+        if (!hand.includes(n + step)) return playHuman(s2); // nothing more to add: play right away
+        setSel(s2);
+        return say(`Combo ×${s2.length}. Tap ${n + step} to add, or ${n} again to play.`);
+      }
+      const at = sel.indexOf(n);
+      if (at >= 0) return setSel(sel.slice(0, at + 1)); // shorten the combo
+    }
     if (!isPlayable(game, n)) {
       sfx.play('bad');
-      return say(`Can't play ${n}: it must be ${game.direction === 'ascending' ? 'higher' : 'lower'} than ${game.center}.`);
+      const dir = game.direction === 'ascending' ? 'higher' : 'lower';
+      return say(`Can't play ${n}: it must be ${dir} than ${game.center} (or exactly ${game.center + (step > 0 ? -10 : 10)}).`);
     }
-    commit(playCard(game, n), { type: 'play', player: HUMAN, card: n }, `You played ${n}`);
+    if (!hand.includes(n + step)) return playHuman([n]);
+    setSel([n]);
+    say(`${isReverse(game, n) ? 'Reverse! ' : ''}Tap ${n + step} to start a combo, or ${n} again to play it alone.`);
   };
 
   const onChange = () => {
@@ -192,13 +295,19 @@ export default function App() {
     return (
       <main className="menu">
         <h1 className="logo">SWITCH<span>BACK</span></h1>
-        <p>Empty your hand first.</p>
+        <p>Empty your hand first. Combos, reverse cards and chains score points.</p>
         <label>
           Players ({MIN_PLAYERS}-{MAX_PLAYERS}){' '}
           <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
             {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i).map((n) => (
               <option key={n} value={n}>{n} (you + {n - 1} bots)</option>
             ))}
+          </select>
+        </label>
+        <label>
+          Rounds{' '}
+          <select value={rounds} onChange={(e) => { setRounds(Number(e.target.value)); localStorage.setItem('sb-rounds', e.target.value); }}>
+            {ROUND_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </label>
         <label className="safe">
@@ -211,6 +320,9 @@ export default function App() {
   }
 
   const myTurn = game.turn === HUMAN && game.winner === null;
+  const m = game.match;
+  const over = isMatchOver(game);
+  const selPts = sel.length ? playPoints(sel.length, isReverse(game, sel[0]), game.chain[HUMAN] + 1) : 0;
   return (
     <main className="game">
       <div className="viewport">
@@ -222,22 +334,71 @@ export default function App() {
 
       <div className="hud top">
         {game.winner !== null ? (
-          <span className="win">{name(game.winner)} won! <button className="primary" onClick={() => setGame(null)}>New game</button></span>
+          <span className="win">{name(game.winner)} won the round!</span>
         ) : (
           <>
             <b>{myTurn ? 'Your turn' : `${name(game.turn)} is thinking...`}</b>
             {myTurn && timeLeft !== null && <span className={`timer ${timeLeft <= 5 ? 'low' : ''}`}>⏱ {timeLeft}s</span>}
             <span className="dir">{game.direction === 'ascending' ? '▲ ASCENDING · play higher than' : '▼ DESCENDING · play lower than'} <strong>{game.center}</strong></span>
+            {game.chain[HUMAN] > 0 && <span className="chain-badge" title="Your chain multiplier for the next play">CHAIN ×{chainMult(game.chain[HUMAN] + 1).toFixed(1)}</span>}
           </>
         )}
       </div>
 
       {toast && <div className="toast">{toast}</div>}
+      {pop && (
+        <div key={pop.key} className={`bonus-pop ${pop.big ? 'big' : ''} ${pop.who === HUMAN ? 'me' : ''}`}>
+          {pop.who !== HUMAN && <small>{name(pop.who)}</small>}
+          {pop.lines.map((l) => <b key={l}>{l}</b>)}
+          <span>+{pop.pts}</span>
+        </div>
+      )}
 
       <div className="hud actions">
+        {sel.length > 0 && (
+          <>
+            <button className="primary combo-btn" disabled={!myTurn || busy} onClick={() => playHuman(sel)}>
+              Play {sel.length > 1 ? `${sel[0]}→${sel[sel.length - 1]}` : sel[0]} (+{selPts})
+            </button>
+            <button onClick={() => setSel([])} aria-label="Cancel selection">✕ Cancel</button>
+          </>
+        )}
         <button disabled={!myTurn || busy} onClick={onChange} aria-label="Change direction and skip turn">⇅ Change</button>
         <button disabled={!myTurn || busy} onClick={onDraw} aria-label="Draw one card and skip turn">＋ Draw 1</button>
       </div>
+
+      <div className="scores" aria-label="Scores">
+        <div className="scores-head">Round {m.round}/{m.rounds}</div>
+        {game.hands.map((h, i) => (
+          <div key={i} className={`score-row ${game.turn === i && game.winner === null ? 'on' : ''}`}>
+            <span className="score-name">{name(i)}{i !== HUMAN && <em>{PERSONAS[AVATARS[i].persona].label}</em>}</span>
+            <span className="score-cards" title="Cards in hand">{h.length}<i /></span>
+            <span className="score-pts">{num(m.totals[i] + (game.roundResult ? 0 : game.scores[i]))}</span>
+          </div>
+        ))}
+      </div>
+
+      {showResult && game.roundResult && (
+        <div className="result">
+          <div className="result-card">
+            <h2>{over ? `${name(matchLeader(game))} ${matchLeader(game) === HUMAN ? 'win' : 'wins'} the match!` : `Round ${m.round} of ${m.rounds}`}</h2>
+            <table>
+              <thead><tr><th /><th>Plays</th><th>Win</th><th>Left</th><th>Round</th><th>Total</th></tr></thead>
+              <tbody>
+                {game.roundResult.map((r, i) => (
+                  <tr key={i} className={(over ? matchLeader(game) : game.winner) === i ? 'lead' : ''}>
+                    <td>{name(i)}</td><td>+{r.play}</td><td>{r.bonus ? `+${r.bonus}` : '–'}</td><td>{r.penalty ? `−${r.penalty}` : '–'}</td>
+                    <td><b>{signed(r.total)}</b></td><td><b>{num(m.totals[i])}</b></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {over
+              ? <button className="primary" onClick={() => setGame(null)}>New game</button>
+              : <button className="primary" onClick={startNextRound}>Next round</button>}
+          </div>
+        </div>
+      )}
 
       <div className={`chat ${chatOpen ? '' : 'closed'}`}>
         <button className="chat-toggle" onClick={() => setChatOpen((o) => !o)}>{chatOpen ? 'Chat ▾' : 'Chat ▸'}</button>
@@ -245,8 +406,8 @@ export default function App() {
           <>
             <div className="chat-list">
               {chat.length === 0 && <div className="chat-empty">Say something to the table.</div>}
-              {chat.map((m, i) => (
-                <div key={i} className="chat-msg"><b className={m.from === HUMAN ? 'me' : ''}>{name(m.from)}:</b> {m.text}</div>
+              {chat.map((c, i) => (
+                <div key={i} className="chat-msg"><b className={c.from === HUMAN ? 'me' : ''}>{name(c.from)}:</b> {c.text}</div>
               ))}
               <div ref={chatEnd} />
             </div>
