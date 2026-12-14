@@ -114,12 +114,12 @@ export class Scene3D {
     };
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x2b3a48);
-    this.camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 60);
+    this.camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 100);
     this.camera.position.set(0, 1.35, 4.7);
     this.camera.lookAt(0, -0.05, 0.3);
     this.camera.updateMatrixWorld(true);
     // the hand has its own fixed camera so it stays put (and visible) while the main camera moves in cinematics
-    this.handCam = new THREE.PerspectiveCamera(50, 1.6, 0.1, 60);
+    this.handCam = new THREE.PerspectiveCamera(50, 1.6, 0.1, 100);
     this.handCam.layers.set(1);
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     this.scene.add(new THREE.HemisphereLight(0xdff0ff, 0x1a2a22, 0.9));
