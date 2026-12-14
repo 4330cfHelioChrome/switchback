@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { makeCardCanvas } from './cardTexture.js';
 import { cardMeta } from '../game/cardStyle.js';
 
-export const CW = 0.4, CH = 0.56;
-const RAD = 0.035; // matches the 22px corner radius of the texture
+export const CW = 0.34, CH = 0.476;
+const RAD = (CW * 22) / 256; // matches the 22px corner radius of the texture
 const T = 0.008;
 
 function roundedShape(w, h, r) {
