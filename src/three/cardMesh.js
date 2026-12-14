@@ -111,6 +111,7 @@ export function setFace(mesh, n) {
 export function setOnTop(mesh, on, order = 0) {
   mesh.userData.onTop = on;
   mesh.userData.order = order;
+  mesh.traverse((o) => o.layers.set(on ? 1 : 0)); // layer 1 = hand: drawn by its own fixed camera, on top of every effect
   applyOrder(mesh);
 }
 function applyOrder(mesh) {
