@@ -35,16 +35,16 @@ Players take turns in seat order.
 - Descending: play a card **lower** than the center card.
 - Equal to the center card is **not** allowed.
 - The played card becomes the new center card.
-- The previous center card (the one now under it) automatically goes back into the deck.
+- The previous center card (the one now under it) automatically goes back into the deck and is shuffled in randomly.
 
 ### Change or Draw 1
 
 At any time on your turn (even if you have a playable card), instead of playing you may choose one. Either way your turn is skipped:
 
 - **Change:** reverse the direction (ascending <-> descending).
-- **Draw 1:** take 1 card from the deck. Only possible if the deck has cards.
+- **Draw 1:** take 1 card from the deck. Only possible if the deck has cards. If the deck is empty, only Change (or playing a card) is available.
 
-Restriction: **Draw 1 cannot be used on two of your own consecutive turns.** Turns are counted per player, only when it is that player's turn.
+Restriction: **Draw 1 cannot be used on two of your own consecutive turns.** Turns are counted per player, only when it is that player's turn. Playing a card or using Change in between resets the restriction.
 
 ## Winning
 
@@ -52,7 +52,4 @@ The first player to have 0 cards in hand wins.
 
 ## Open questions
 
-- Do cards returned to the deck go on the bottom or get shuffled in? (Not yet decided.)
-- Does Change between two Draw 1 turns reset the restriction? (Assumed: yes, since any non-Draw turn breaks the "consecutive" chain.)
-- Stalemate rule if nobody can play and the deck is empty: TBD.
 - Previous prototype's "exactly 10 away" exception: removed.
