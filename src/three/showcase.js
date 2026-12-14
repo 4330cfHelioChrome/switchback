@@ -13,10 +13,10 @@ const col = (a) => new THREE.Color(a[0], a[1], a[2]);
 
 export const SHOWS = {
   1: { snd: 'ice', rar: 'MYTHIC', title: 'ABSOLUTE ZERO', sub: 'the lowest of the low', css: '#7fd6ff', cam: 'dolly', orb: { r0: 3.2, r1: 1.5, h0: 2.6, h1: 1.0, rev: 0.55, dir: 1, a0: 0.6 }, trail: 'shard', sky: 5, a: [0.02, 0.08, 0.2], b: [0.45, 0.75, 0.95], c: [0.8, 0.95, 1], snow: 4, objs: ['vista1', 'ice', 'glaze'], tint: 0x8fd0ff, dur: 4.4 },
-  2: { snd: 'ice', rar: 'MYTHIC', title: 'DEEP FREEZE', sub: 'aurora over the ice', css: '#9fb8ff', cam: 'orbit', dir: 1, mode: 'dutch', orb: { r0: 2.0, r1: 1.6, h0: 1.3, h1: 1.6, rev: 1.1, dir: -1, a0: 1.6 }, trail: 'snow', sky: 1, a: [0.01, 0.03, 0.12], b: [0.04, 0.12, 0.3], c: [0.2, 1, 0.7], snow: 1.5, objs: ['vista2', 'ice', 'aurora'], tint: 0x8fb0ff, dur: 4.4 },
-  3: { snd: 'wind', rar: 'LEGENDARY', title: 'BLIZZARD', sub: 'nothing can be seen', css: '#d8f2ff', cam: 'whip', dir: 1, mode: 'whip', orb: { r0: 1.2, r1: 2.2, h0: 1.6, h1: 0.8, rev: 1.6, dir: 1, a0: 0.2, roll: 0.2 }, trail: 'snow', sky: 5, a: [0.05, 0.1, 0.2], b: [0.6, 0.7, 0.85], c: [1, 1, 1], snow: 7, wind: 5, objs: ['vista3'], tint: 0xcfe6ff, dur: 3.6 },
-  4: { snd: 'ice', rar: 'LEGENDARY', title: 'GLACIER', sub: 'rising from below', css: '#7fe9ff', cam: 'crane', mode: 'rise', orb: { r0: 2.6, r1: 1.8, h0: 0.25, h1: 2.0, rev: 0.45, dir: 1, a0: 1.2 }, trail: 'shard', sky: 1, a: [0, 0.05, 0.1], b: [0.05, 0.22, 0.3], c: [0.3, 0.9, 1], snow: 1, objs: ['vista4', 'pillars', 'glaze'], tint: 0x7fe0ff, dur: 4.0 },
-  5: { snd: 'ice', rar: 'LEGENDARY', title: 'FROSTBITE', sub: 'a bitter low', css: '#a8c8ff', cam: 'spiral', dir: 1, mode: 'topdown', orb: { r0: 1.8, r1: 1.0, h0: 3.4, h1: 1.9, rev: 0.9, dir: -1, a0: 0.8 }, trail: 'snow', sky: 5, a: [0.03, 0.06, 0.16], b: [0.35, 0.5, 0.8], c: [0.8, 0.9, 1], snow: 3, objs: ['vista5', 'orbitshards'], tint: 0x9fbfff, dur: 3.8 },
+  2: { snd: 'void', rar: 'MYTHIC', title: 'EVENT HORIZON', sub: 'nothing escapes', css: '#c08aff', cam: 'orbit', dir: 1, mode: 'pullback', orb: { r0: 2.0, r1: 1.6, h0: 1.3, h1: 1.6, rev: 1.1, dir: -1, a0: 1.6 }, trail: 'rune', sky: 8, a: [0.03, 0, 0.08], b: [0.15, 0.04, 0.3], c: [0.7, 0.35, 1], wx: [{ k: 'rune', rate: 22, tint: [0.85, 0.6, 1], vy: [-0.1, 0.3], vx: [-0.3, 0.3], size: [0.14, 0.26], life: 2.6, drag: 0.1 }, { k: 'spark', rate: 30, tint: [0.75, 0.45, 1], vy: [0.2, 0.8], vx: [-0.4, 0.4], size: [0.08, 0.16], life: 2 }], objs: ['vista2', 'blackhole'], burst: { k: 'rune', tint: [0.85, 0.55, 1], n: 90 }, tint: 0x7a4ac0, dur: 4.4 },
+  3: { snd: 'ghost', rar: 'LEGENDARY', title: 'PHANTOM', sub: 'the dead are restless', css: '#bff8ee', cam: 'whip', dir: 1, mode: 'dutch', orb: { r0: 1.6, r1: 2.2, h0: 1.6, h1: 0.9, rev: 1.2, dir: 1, a0: 0.2, roll: 0.15 }, trail: 'wisp', sky: 9, a: [0.04, 0.08, 0.1], b: [0.2, 0.32, 0.36], c: [0.75, 1, 0.95], wx: [{ k: 'wisp', rate: 26, tint: [0.85, 1, 0.95], bottom: 1, vy: [0.3, 0.8], vx: [-0.2, 0.2], size: [0.2, 0.4], life: 3 }], objs: ['vista3', 'phantom'], burst: { k: 'wisp', tint: [0.85, 1, 0.95], n: 80 }, tint: 0x6a9a9a, dur: 3.8 },
+  4: { snd: 'blood', rar: 'LEGENDARY', title: 'BLOOD MOON', sub: 'the night turns red', css: '#ff4a4a', cam: 'crane', mode: 'rise', orb: { r0: 2.6, r1: 1.8, h0: 0.25, h1: 2.0, rev: 0.45, dir: 1, a0: 1.2 }, trail: 'ember', sky: 10, a: [0.08, 0, 0.02], b: [0.3, 0.02, 0.05], c: [1, 0.25, 0.2], wx: [{ k: 'bat', rate: 9, tint: [1, 1, 1], vy: [0.1, 0.6], vx: [1.5, 3], size: [0.22, 0.4], life: 4, drag: 0 }, { k: 'ash', rate: 30, tint: [0.7, 0.08, 0.1], vy: [-0.4, -0.1], vx: [-0.2, 0.2], size: [0.07, 0.14], life: 4 }], objs: ['vista4', 'bloodmoon'], burst: { k: 'ember', tint: [1, 0.25, 0.2], n: 90 }, tint: 0x8a1a20, dur: 4.0 },
+  5: { snd: 'toxic', rar: 'LEGENDARY', title: 'TOXIC', sub: 'do not breathe', css: '#a8ff3a', cam: 'spiral', dir: 1, mode: 'topdown', orb: { r0: 1.8, r1: 1.0, h0: 3.4, h1: 1.9, rev: 0.9, dir: -1, a0: 0.8 }, trail: 'bubble', sky: 11, a: [0.03, 0.06, 0.01], b: [0.12, 0.3, 0.04], c: [0.6, 1, 0.2], wx: [{ k: 'bubble', rate: 40, tint: [1, 1, 1], bottom: 1, vy: [0.4, 1.1], vx: [-0.15, 0.15], size: [0.12, 0.3], life: 2.5 }, { k: 'ash', rate: 20, tint: [0.5, 0.9, 0.2], vy: [0.1, 0.4], vx: [-0.2, 0.2], size: [0.08, 0.16], life: 3 }], objs: ['vista5', 'toxic'], burst: { k: 'bubble', tint: [1, 1, 1], n: 90 }, tint: 0x4a7a1a, dur: 3.8 },
   100: { snd: 'gold', rar: 'LEGENDARY', title: 'GOLD RUSH', sub: 'a shower of fortune', css: '#ffd96a', cam: 'topdown', dir: -1, mode: 'dollyzoom', orb: { r0: 2.4, r1: 1.4, h0: 1.2, h1: 1.9, rev: 0.8, dir: 1, a0: 0 }, trail: 'coin', sky: 6, a: [0.12, 0.07, 0], b: [0.6, 0.4, 0.05], c: [1, 0.85, 0.3], objs: ['vista100', 'coins'], tint: 0xe8c36a, dur: 4.2 },
   101: { snd: 'storm', rar: 'LEGENDARY', title: 'THUNDERSTRIKE', sub: 'the sky answers', css: '#c8d4ff', cam: 'zoom', mode: 'handheld', orb: { r0: 2.8, r1: 2.0, h0: 0.3, h1: 0.5, rev: 0.35, dir: -1, a0: 0.5 }, trail: 'spark', sky: 3, a: [0.02, 0.02, 0.06], b: [0.1, 0.1, 0.22], c: [0.8, 0.8, 1], rain: 1, objs: ['vista101', 'storm', 'lightning', 'arcs'], tint: 0x6a78a8, dur: 4.2 },
   102: { snd: 'meteor', rar: 'LEGENDARY', title: 'METEOR SHOWER', sub: 'stars fall on the table', css: '#ffb070', cam: 'dutch', dir: -1, mode: 'flyby', orb: { r0: 1.6, r1: 2.6, h0: 1.0, h1: 2.2, rev: 1.0, dir: 1, a0: 2 }, trail: 'flame', sky: 7, a: [0.08, 0.02, 0.04], b: [0.4, 0.12, 0.08], c: [1, 0.4, 0.1], ash: 1, objs: ['vista102', 'meteors'], tint: 0x8a4a3a, dur: 4.4 },
@@ -89,6 +89,22 @@ export function buildSky() {
           show = mix(show, vec3(0.9,0.97,1.0), s*s*0.75);
         } else if (m == 7) {
           show += uC * fbm(d.xz*4.0 + uTime*0.12) * 0.55;
+        } else if (m == 8) { // void: everything spirals into a dark eye overhead
+          float r = length(d.xz) + 0.0001; float an = atan(d.z, d.x);
+          float sw = fbm(vec2(an * 2.0 + r * 9.0 - uTime * 0.9, r * 6.0));
+          float eye = smoothstep(0.18, 0.42, r);
+          show = mix(show, uC * (0.4 + 1.4 * sw * sw), smoothstep(0.0, 0.9, d.y) * 0.85) * mix(0.0, 1.0, eye * 0.85 + 0.15 * (1.0 - smoothstep(-0.1, 0.2, d.y)));
+        } else if (m == 9) { // phantom: pale drifting fog veils
+          float f1 = fbm(vec2(d.x * 3.0 + uTime * 0.08, d.y * 6.0 - uTime * 0.15));
+          float f2 = fbm(vec2(d.z * 3.0 - uTime * 0.06, d.y * 5.0 + 3.0));
+          show += uC * pow(f1 * f2 * 2.2, 2.0) * 0.8;
+        } else if (m == 10) { // blood: crimson clouds lit from a low moon
+          float c = fbm(d.xz * 2.5 / (d.y + 1.2) + vec2(uTime * 0.04, 0.0));
+          show = mix(show, vec3(0.08, 0.0, 0.02), c * 0.75);
+          show += uC * pow(max(0.0, dot(d, normalize(vec3(0.0, 0.32, -1.0)))), 18.0) * 1.2;
+        } else if (m == 11) { // toxic: sickly green vapour rising
+          float f = fbm(vec2(d.x * 5.0 + sin(uTime * 0.3), d.y * 3.0 - uTime * 0.6));
+          show += uC * f * f * smoothstep(0.8, -0.2, d.y) * 1.4;
         }
         gl_FragColor = vec4(mix(base, show, uMix) + vec3(uFlash) * 0.22 * uMix, 1.0);
       }`,
@@ -118,7 +134,7 @@ function pose(type, e, dir) {
   return { p, look, fov, roll };
 }
 
-const CAPS = { snow: 700, ember: 400, spark: 400, flame: 120, rain: 360, ash: 200, shard: 160, coin: 160 };
+const CAPS = { snow: 700, ember: 400, spark: 400, flame: 120, rain: 360, ash: 200, shard: 160, coin: 160, wisp: 220, bubble: 260, bat: 120, rune: 200 };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export class Showcase {
@@ -135,7 +151,7 @@ export class Showcase {
   get active() { return !!this.cur || !!this.follow || !!this.vic; }
 
   F(kind) {
-    return (this.fields[kind] ||= new PixelField(this.ctx.scene, kind, CAPS[kind], { additive: kind === 'flame' || kind === 'spark' || kind === 'ember' }));
+    return (this.fields[kind] ||= new PixelField(this.ctx.scene, kind, CAPS[kind], { additive: kind === 'flame' || kind === 'spark' || kind === 'ember' || kind === 'wisp' || kind === 'rune' }));
   }
   // spawn `rate` particles per second, accumulating the fraction between frames
   rate(key, perSec, dt, fn) {
