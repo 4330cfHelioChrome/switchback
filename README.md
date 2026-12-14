@@ -24,6 +24,7 @@ npm run build   # production build to dist/
 
 ## Changelog
 
+- 0.2.0: 3D table, fanned hand, animated play/draw/change.
 - 0.1.1: GitHub Pages deploy via Actions (.github/workflows/deploy.yml).
 - 0.1.0: New start from switchback-l2. Rules per RULES.md, local play vs 2-5 bots.
 
