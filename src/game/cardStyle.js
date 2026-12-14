@@ -20,5 +20,6 @@ export function cardInnerHTML(n) {
   );
 }
 
-// Cards with a full cinematic when played: 1-5 and 100-104.
-export const isShowcase = (n) => n <= 5 || n >= 100;
+// Cards with a cinematic when played: 1-5 and 100-104 (full), 6-10 and 95-99 (shorter, lighter).
+export const isShowcase = (n) => n <= 10 || n >= 95;
+export const isMini = (n) => (n >= 6 && n <= 10) || (n >= 95 && n <= 99);
