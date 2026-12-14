@@ -60,13 +60,16 @@ function bake(group, exclude = []) {
 
 export function makePerson(av) {
   const g = new THREE.Group();
-  const skin = std(av.skin, 0.6);
+  const skin = new THREE.MeshStandardMaterial({ color: av.skin, roughness: 0.5, emissive: new THREE.Color(av.skin).multiplyScalar(0.12) });
   const shirt = std(av.shirt, 0.85); shirt.map = fabric('knit');
   const trim = std(shade(av.shirt, 0.55), 0.8); trim.map = fabric('knit');
   const hairM = std(av.hair, 0.55);
   const dark = std(0x23282b, 0.7);
   const white = std(0xf6f6f2, 0.4);
   const black = new THREE.MeshBasicMaterial({ color: 0x15110f });
+  const iris = new THREE.MeshBasicMaterial({ color: av.eyes ?? [0x5a3a22, 0x3a6a8a, 0x3a6a3a][Math.floor(Math.random() * 3)] });
+  const shine = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const blush = new THREE.MeshBasicMaterial({ color: 0xff7a7a, transparent: true, opacity: 0.22, depthWrite: false });
   const body = new THREE.Group();
   g.add(body);
 
@@ -110,14 +113,17 @@ export function makePerson(av) {
   // head
   const head = new THREE.Group();
   head.position.set(0, 1.12, 0.03);
-  const skull = mesh(new THREE.SphereGeometry(0.22, 28, 20), skin); skull.scale.set(0.92, 1.05, 0.98); head.add(skull);
+  const skull = mesh(new THREE.SphereGeometry(0.22, 40, 28), skin); skull.scale.set(0.92, 1.05, 0.98); head.add(skull);
   const jaw = mesh(new THREE.SphereGeometry(0.17, 20, 14), skin, 0, -0.08, 0.04); jaw.scale.set(1, 0.8, 0.95); head.add(jaw);
   for (const s of [-1, 1]) { const ear = mesh(new THREE.SphereGeometry(0.045, 10, 8), skin, s * 0.205, -0.01, 0); ear.scale.set(0.5, 1, 0.8); head.add(ear); }
   const nose = mesh(new THREE.SphereGeometry(0.036, 12, 10), skin, 0, -0.03, 0.215); nose.scale.set(0.9, 1, 1.25); head.add(nose);
   const lids = [], brows = [];
   for (const s of [-1, 1]) {
     const eye = mesh(new THREE.SphereGeometry(0.04, 14, 10), white, s * 0.082, 0.035, 0.187); eye.scale.set(1, 1.1, 0.5); head.add(eye);
-    head.add(mesh(new THREE.SphereGeometry(0.02, 10, 8), black, s * 0.082, 0.035, 0.205));
+    head.add(mesh(new THREE.SphereGeometry(0.024, 12, 10), iris, s * 0.082, 0.033, 0.203));
+    head.add(mesh(new THREE.SphereGeometry(0.013, 10, 8), black, s * 0.082, 0.033, 0.214));
+    head.add(mesh(new THREE.SphereGeometry(0.0065, 6, 6), shine, s * 0.082 + 0.008, 0.043, 0.222));
+    const cheek = mesh(new THREE.CircleGeometry(0.035, 16), blush, s * 0.12, -0.05, 0.19); cheek.rotation.y = s * 0.55; head.add(cheek);
     const lid = mesh(new THREE.CircleGeometry(0.046, 14), skin, s * 0.082, 0.035, 0.214); lid.scale.y = 0; head.add(lid); lids.push(lid);
     const brow = mesh(new THREE.BoxGeometry(0.075, 0.014, 0.014), hairM, s * 0.085, 0.105, 0.2); head.add(brow); brows.push(brow);
   }
