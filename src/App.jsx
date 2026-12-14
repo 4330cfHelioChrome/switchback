@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createGame, isPlayable, canDraw, playCard, change, drawCard, MIN_PLAYERS, MAX_PLAYERS } from './game/rules.js';
 import { botMove } from './game/bot.js';
+import { cardMeta, cardInnerHTML } from './game/cardStyle.js';
 
 const HUMAN = 0;
 const BOT_DELAY_MS = 1100;
@@ -9,6 +10,35 @@ const BASE_W = 64; // hand card size in px (must match --cw in style.css)
 const BASE_H = 92;
 const CENTER_W = 108; // center card width (must match .big in style.css)
 
+const AVATARS = [
+  null,
+  { name: 'Mina', skin: '#f1c9a5', hair: '#2b1b14', style: 'long', shirt: '#c0392b' },
+  { name: 'Jun', skin: '#d9a47a', hair: '#161616', style: 'short', shirt: '#2e86c1' },
+  { name: 'Rex', skin: '#8d5a3b', hair: '#0e0e0e', style: 'cap', shirt: '#27ae60' },
+  { name: 'Ava', skin: '#f6d9c0', hair: '#c9822b', style: 'long', shirt: '#8e44ad' },
+  { name: 'Kai', skin: '#b87b53', hair: '#3a2a1a', style: 'short', shirt: '#e67e22' },
+];
+// Seats are spread along the far half of the table, facing the middle.
+function seatPos(j, m) {
+  const a = (Math.PI * (j + 1)) / (m + 1);
+  return { x: 50 - 46 * Math.cos(a), top: 22 + 150 * (1 - Math.sin(a)) };
+}
+
+function Person({ a, active, mood, bubble }) {
+  return (
+    <div className={`person ${active ? 'active' : ''}`} data-hair={a.style} data-mood={mood}
+      style={{ '--skin': a.skin, '--hair': a.hair, '--shirt': a.shirt }}>
+      {bubble && <div className="bubble" key={bubble.id}>{bubble.text}</div>}
+      <div className="p-arm l" /><div className="p-arm r" />
+      <div className="p-torso" />
+      <div className="p-head">
+        <div className="p-hair" />
+        <i className="eye l" /><i className="eye r" /><i className="mouth" />
+      </div>
+    </div>
+  );
+}
+
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ctr = (el) => {
   const r = el.getBoundingClientRect();
@@ -16,13 +46,14 @@ const ctr = (el) => {
 };
 
 // ---- Card visuals (front + back faces, flipped with CSS 3D) ----
-const hueOf = (n) => Math.round((n / 104) * 300);
-
 function Card({ n, back, className = '', style }) {
+  const m = cardMeta(n || 1);
   return (
-    <div className={`card3d ${back ? 'flipped' : ''} ${className}`} style={{ '--h': hueOf(n || 1), ...style }}>
+    <div className={`card3d ${back ? 'flipped' : ''} ${className}`} data-tier={back && !n ? "x" : m.tier} data-side={m.side}
+      style={{ '--h': m.hue, ...style }}>
       <div className="face front">
         <span className="tl">{n}</span>
+        <span className="glyph">{m.glyph}</span>
         <span className="mid">{n}</span>
         <span className="br">{n}</span>
       </div>
@@ -37,12 +68,13 @@ function flyCard({ n, from, to, startBack, endBack, endScale }) {
   if (!layer || !from || !to) return;
   const el = document.createElement('div');
   el.className = 'card3d fly';
-  el.style.setProperty('--h', hueOf(n || 1));
+  const m = cardMeta(n || 1);
+  el.dataset.tier = m.tier;
+  el.dataset.side = m.side;
+  el.style.setProperty('--h', m.hue);
   el.style.left = `${from.x - BASE_W / 2}px`;
   el.style.top = `${from.y - BASE_H / 2}px`;
-  el.innerHTML =
-    `<div class="face front"><span class="tl">${n}</span><span class="mid">${n}</span><span class="br">${n}</span></div>` +
-    `<div class="face back"><div class="emblem">SB</div></div>`;
+  el.innerHTML = cardInnerHTML(n || 1);
   layer.appendChild(el);
   const dx = to.x - from.x;
   const dy = to.y - from.y;
@@ -70,10 +102,11 @@ export default function App() {
   const [ev, setEv] = useState(null); // last animated event
   const [busy, setBusy] = useState(false);
   const [newCard, setNewCard] = useState(null);
+  const [bubble, setBubble] = useState(null);
   const evId = useRef(0);
   const busyTimer = useRef(null);
 
-  const name = (i) => (i === HUMAN ? 'You' : `Bot ${i}`);
+  const name = (i) => (i === HUMAN ? 'You' : AVATARS[i].name);
   const note = (text) => setLog((l) => [text, ...l].slice(0, 6));
 
   function start() {
@@ -81,6 +114,7 @@ export default function App() {
     setPile([]);
     setLog([]);
     setEv(null);
+    setBubble(null);
   }
 
   // Apply a new state and describe the move so it can be animated.
@@ -94,6 +128,10 @@ export default function App() {
     } else {
       setNewCard(null);
     }
+    setBubble({
+      id: evId.current + 1, player: event.player,
+      text: event.type === 'play' ? `${event.card}!` : event.type === 'draw' ? '+1' : '⇅',
+    });
     setGame(next);
     setEv({ id: ++evId.current, ...event });
     note(text);
@@ -167,21 +205,22 @@ export default function App() {
     <main className="game">
       <div id="fly-layer" />
 
-      <header className="opponents">
-        {game.hands.map((h, i) => i !== HUMAN && (
-          <div key={i} data-seat={i} className={`seat ${game.turn === i && game.winner === null ? 'active' : ''}`}>
-            <div className="mini-fan">
-              {Array.from({ length: Math.min(h.length, 9) }, (_, k, arr) => (
-                <Card key={k} back className="mini"
-                  style={{ '--o': k - (Math.min(h.length, 9) - 1) / 2 }} />
-              ))}
-            </div>
-            <div className="seat-name">{name(i)} <b>{h.length}</b></div>
-          </div>
-        ))}
-      </header>
-
       <section className="stage">
+        <div className="people">
+          {game.hands.map((h, i) => {
+            if (i === HUMAN) return null;
+            const pos = seatPos(i - 1, game.hands.length - 1);
+            const fewest = Math.min(...game.hands.map((x) => x.length));
+            const mood = game.winner === i ? 'happy' : game.winner !== null ? 'sad'
+              : game.turn === i ? 'think' : h.length === fewest ? 'smug' : 'calm';
+            return (
+              <div key={i} className="person-slot" style={{ left: `${pos.x}%`, top: pos.top, '--face': `${(50 - pos.x) * 0.5}deg` }}>
+                <Person a={AVATARS[i]} active={game.turn === i && game.winner === null} mood={mood}
+                  bubble={bubble && bubble.player === i && ev ? bubble : null} />
+              </div>
+            );
+          })}
+        </div>
         <div className={`felt ${ev?.type === 'change' ? 'flash' : ''}`} key={ev?.type === 'change' ? ev.id : 'f'}>
           <div className="deck" title="Deck">
             {Array.from({ length: Math.min(5, Math.ceil(game.deck.length / 10)) }, (_, k) => (
@@ -201,6 +240,24 @@ export default function App() {
           <div className={`dirring ${game.direction}`} key={game.direction}>
             {game.direction === 'ascending' ? '▲ ASCENDING · play higher' : '▼ DESCENDING · play lower'}
           </div>
+        </div>
+        <div className="seat-cards">
+          {game.hands.map((h, i) => {
+            if (i === HUMAN) return null;
+            const pos = seatPos(i - 1, game.hands.length - 1);
+            const shown = Math.min(h.length, 9);
+            return (
+              <div key={i} data-seat={i} className={`seat ${game.turn === i && game.winner === null ? 'active' : ''}`}
+                style={{ left: `${pos.x + (50 - pos.x) * 0.1}%`, top: pos.top + 92 }}>
+                <div className="mini-fan">
+                  {Array.from({ length: shown }, (_, k) => (
+                    <Card key={k} back className="mini" style={{ '--o': k - (shown - 1) / 2 }} />
+                  ))}
+                </div>
+                <div className="seat-name">{name(i)} <b>{h.length}</b></div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
