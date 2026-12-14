@@ -1,8 +1,9 @@
 // First-person 3D table. Imperative three.js scene driven by game state from App.jsx.
 // You sit at the near edge of the table; bots sit around the far side.
 import * as THREE from 'three';
-import { cardMeta } from '../game/cardStyle.js';
-import { CW, CH, makeCard, setOnTop, setFace, sheenTex } from './cardMesh.js';
+import { cardMeta, isShowcase } from '../game/cardStyle.js';
+import { CW, CH, makeCard, setOnTop, setFace, sheenTex, applyVisibility, texture } from './cardMesh.js';
+import { Showcase, buildSky } from './showcase.js';
 import { makePerson, animatePerson } from './people.js';
 import { buildArrow, Effects } from './fx.js';
 
@@ -65,8 +66,10 @@ class Particles {
     }
   }
   update(dt) {
+    let alive = 0;
     for (let i = 0; i < this.n; i++) {
       if (this.life[i] <= 0) continue;
+      alive++;
       this.life[i] -= dt;
       if (this.life[i] <= 0) { this.pos[i * 3 + 1] = -100; this.col[i * 3] = this.col[i * 3 + 1] = this.col[i * 3 + 2] = 0; continue; }
       this.vel[i * 3 + 1] += this.grav[i] * dt;
@@ -74,8 +77,11 @@ class Particles {
       const f = this.life[i] / this.max[i];
       this.col[i * 3] = this.base[i * 3] * f; this.col[i * 3 + 1] = this.base[i * 3 + 1] * f; this.col[i * 3 + 2] = this.base[i * 3 + 2] * f;
     }
-    this.geo.attributes.position.needsUpdate = true;
-    this.geo.attributes.color.needsUpdate = true;
+    if (alive || this.dirty) {
+      this.geo.attributes.position.needsUpdate = true;
+      this.geo.attributes.color.needsUpdate = true;
+    }
+    this.dirty = alive > 0;
   }
 }
 
@@ -88,8 +94,10 @@ export class Scene3D {
     this.avatars = avatars;
     this.onCardClick = onCardClick;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    this.renderer.setPixelRatio(this.dpr);
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false; // refreshed every few frames (see tick)
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x111a16);
@@ -102,7 +110,7 @@ export class Scene3D {
     const sun = new THREE.DirectionalLight(0xfff3e0, 2.4);
     sun.position.set(2.5, 7, 4);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 20 });
     sun.shadow.bias = -0.0005;
     this.scene.add(sun);
@@ -114,8 +122,16 @@ export class Scene3D {
     this.shakeAmp = 0;
     this.fovPunch = null;
     this.rainUntil = 0;
+    this.sun = sun;
+    this.sky = buildSky();
+    this.scene.add(this.sky.mesh);
     this.buildRoom();
     this.fx = new Effects(this.scene);
+    this._v = new THREE.Vector3();
+    this.frame = 0;
+    this.quality = 0; // 0 high, 1 medium, 2 low (auto-lowered when frames are slow)
+    this.slow = 0;
+    this.showcase = new Showcase(this);
     this.particles = new Particles(this.scene);
     this.confettiUntil = 0;
     this.raycaster = new THREE.Raycaster();
@@ -146,6 +162,7 @@ export class Scene3D {
     floor.rotation.x = -Math.PI / 2; floor.position.y = -1.1; floor.receiveShadow = true; this.scene.add(floor);
     const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R, 0.2, 72), std(0x2f6b50, 0.95));
     top.position.y = -0.1; top.receiveShadow = true; this.scene.add(top);
+    this.tableMat = top.material; this.tableBase = top.material.color.clone();
     const rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R, 0.1, 14, 72), std(0x4a3424, 0.5));
     rim.rotation.x = Math.PI / 2; rim.castShadow = true; this.scene.add(rim);
     const trimRing = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R - 0.25, 0.012, 6, 96), new THREE.MeshBasicMaterial({ color: 0xe8c36a }));
@@ -273,8 +290,9 @@ export class Scene3D {
   }
 
   // ---------- state sync ----------
-  newCardAt(n, pos, quat) {
+  newCardAt(n, pos, quat, role = 'front') {
     const m = this.add(makeCard(n));
+    m.userData.role = role;
     this.placeCard(m, pos, quat);
     return m;
   }
@@ -298,19 +316,20 @@ export class Scene3D {
     this.centerMesh = this.newCardAt(game.center, new THREE.Vector3(0, 0.02, 0), this.upQ(rnd(-0.15, 0.15)));
     for (let i = 1; i < count; i++) {
       const c = Math.min(game.hands[i].length, 10);
-      for (let k = 0; k < c; k++) { const t = this.fanTarget(i, count, k, c); this.fans[i].push(this.newCardAt(0, t.pos, t.quat)); }
+      for (let k = 0; k < c; k++) { const t = this.fanTarget(i, count, k, c); this.fans[i].push(this.newCardAt(0, t.pos, t.quat, 'back')); }
     }
     for (const n of game.hands[HUMAN]) this.handMap.set(n, this.newCardAt(n, new THREE.Vector3(), new THREE.Quaternion()));
     this.layoutHand(false);
     this.syncDeck();
     this.updateTags();
+    this.prewarm();
   }
 
   syncDeck() {
     const want = Math.min(5, Math.ceil(this.game.deck.length / 10));
     while (this.deckStack.length < want) {
       const k = this.deckStack.length;
-      this.deckStack.push(this.newCardAt(0, this.deckPos(k), this.downQ()));
+      this.deckStack.push(this.newCardAt(0, this.deckPos(k), this.downQ(), 'back'));
     }
     while (this.deckStack.length > want) this.remove(this.deckStack.pop());
   }
@@ -336,6 +355,7 @@ export class Scene3D {
         const f = this.fans[p];
         mesh = f && f.length ? f.pop() : this.newCardAt(0, this.deckPos(0), this.downQ());
         setFace(mesh, game.center);
+        mesh.userData.role = 'front';
       }
       this.centerMesh = mesh;
       this.centerN = game.center;
@@ -360,7 +380,7 @@ export class Scene3D {
     for (let i = 1; i < count; i++) {
       const c = Math.min(game.hands[i].length, 10);
       const f = this.fans[i];
-      while (f.length < c) f.push(this.newCardAt(0, this.deckPos(this.deckStack.length), this.downQ()));
+      while (f.length < c) f.push(this.newCardAt(0, this.deckPos(this.deckStack.length), this.downQ(), 'back'));
       while (f.length > c) this.remove(f.pop());
     }
     this.layoutFans(true);
@@ -382,6 +402,7 @@ export class Scene3D {
   landFx(n) {
     const meta = cardMeta(n);
     if (meta.tier < 3) return;
+    if (isShowcase(n) && this.showcase.play(n)) return; // 1-5 and 100-104 get their own cinematic
     const c = hueColor(meta.hue, 0.6);
     const origin = new THREE.Vector3(0, 0, 0);
     this.fx.ring(origin, c, { size: 2.2 });
@@ -390,38 +411,6 @@ export class Scene3D {
     this.fx.light(origin, c);
     this.fx.pillar(origin, c, { dur: 1.1, height: 5 });
     this.shakeAmp = Math.max(this.shakeAmp, 0.035);
-    if (meta.tier < 5) return;
-
-    // ---- mythic: 1, 2, 103, 104 ----
-    const low = meta.side === 'low';
-    const css = low ? '#7fd6ff' : '#ff8a3f';
-    const titles = { 1: 'ABSOLUTE ZERO', 2: 'DEEP FREEZE', 103: 'INFERNO', 104: 'SUPERNOVA' };
-    this.fx.ring(origin, 0xffffff, { delay: 0.28, size: 4.4, dur: 1.4 });
-    this.fx.ring(origin, c, { delay: 0.45, size: 5.4, dur: 1.6 });
-    this.fx.pillar(origin, c, { dur: 2.0, height: 9 });
-    this.fx.light(origin, c, { dur: 2.0, intensity: 60 });
-    this.shakeAmp = 0.16;
-    this.fovPunch = { t0: this.clock.elapsedTime, dur: 0.7, amt: 9 };
-    this.rainUntil = this.clock.elapsedTime + 3.8;
-    this.rain = { rise: !low, color: low ? 0xbfe9ff : 0xff9a4a };
-    for (let i = 0; i < 7; i++) {
-      setTimeout(() => {
-        if (!this.game) return;
-        const pos = new THREE.Vector3(rnd(-2.2, 2.2), rnd(1.2, 2.6), rnd(-1.8, 1.2));
-        this.particles.emit(pos, 140, { color: hueColor(meta.hue + rnd(-50, 50)), hueJitter: 0.12, speed: 2.4, life: 1.5, gravity: -1.1, spread: 1.6, up: 0.1 });
-        this.fx.ring(new THREE.Vector3(pos.x, 0, pos.z), c, { size: 1.2, dur: 0.7 });
-      }, 250 + i * 230);
-    }
-    const flash = document.createElement('div');
-    flash.className = 'screen-flash';
-    flash.style.background = css;
-    this.overlay.appendChild(flash);
-    const banner = document.createElement('div');
-    banner.className = 'special';
-    banner.style.setProperty('--c', css);
-    banner.innerHTML = `<div>${titles[n]}</div><small>${n} · ${low ? 'the lowest of the low' : 'the highest of the high'}</small>`;
-    this.overlay.appendChild(banner);
-    setTimeout(() => { flash.remove(); banner.remove(); }, 2600);
   }
 
   // ---------- labels (DOM overlay projected from 3D) ----------
@@ -441,6 +430,7 @@ export class Scene3D {
   updateTags() {
     const g = this.game;
     for (const l of this.labels) {
+      if (l.player !== undefined) continue; // speech bubbles are not seat tags
       if (l.key === 'deck') l.el.textContent = `Deck ${g.deck.length}`;
       else {
         l.el.textContent = `${this.avatars[l.key].name}  ${g.hands[l.key].length}`;
@@ -465,6 +455,24 @@ export class Scene3D {
     const entry = { key: `b${player}`, el, player, born: performance.now() };
     this.labels.push(entry);
     setTimeout(() => { el.remove(); this.labels = this.labels.filter((l) => l !== entry); }, 1600);
+  }
+
+  lowerQuality() {
+    this.quality += 1;
+    if (this.quality === 1) { this.dpr = 1; this.renderer.setPixelRatio(1); this.resize(); }
+    if (this.quality === 2) this.sun.castShadow = false; // keep the shadow code path; just stop rendering the shadow map
+  }
+
+  // Build + upload card textures a few per frame so drawing a card never stutters.
+  prewarm() {
+    let n = 1;
+    const step = () => {
+      if (!this.game || n > 104) return;
+      for (let i = 0; i < 2 && n <= 104; i++, n++) this.renderer.initTexture(texture(n));
+      setTimeout(step, 16);
+    };
+    this.renderer.initTexture(texture(0));
+    setTimeout(step, 400);
   }
 
   // ---------- interaction ----------
@@ -492,12 +500,16 @@ export class Scene3D {
     const t = this.clock.elapsedTime;
 
     // hover (calm lift of 0.07, only on hand cards)
-    const hov = this.pointer.x > -2 ? this.pick() : null;
+    this.frame++;
+    const show = this.showcase.active;
+    const hov = this.pointer.x > -2 && !show && this.frame % 2 === 0 ? this.pick() : (this._hov && !show ? this._hov : null);
+    this._hov = hov;
     this.canvas.style.cursor = hov ? 'pointer' : 'default';
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.handFrame.quaternion);
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.handFrame.quaternion);
     for (const m of this.cards) {
       const u = m.userData;
+      applyVisibility(m);
       const a = u.anim;
       if (a) {
         let k = (t - a.start) / a.dur;
@@ -533,7 +545,7 @@ export class Scene3D {
         // face the mouse when it is near: the closer, the more the card turns toward it
         let tx = 0, ty = 0;
         if (this.pointer.x > -2) {
-          const c = u.home.clone().project(this.camera);
+          const c = this._v.copy(u.home).project(this.camera);
           const dx = this.pointer.x - c.x, dy = this.pointer.y - c.y;
           const near = Math.max(0, 1 - Math.hypot(dx * this.camera.aspect, dy) / 0.35);
           const w = near * near * (hov === m ? 1 : 0.5);
@@ -551,8 +563,9 @@ export class Scene3D {
     this.arrow.update(t, dt);
     this.fx.update(dt);
 
-    // camera shake + fov punch (the hand stays on its own frame so layouts never drift)
-    if (this.shakeAmp > 0.0015) {
+    // camera: showcase owns it while playing; otherwise shake + fov punch (the hand stays on its own frame)
+    const controlled = this.showcase.update(t, dt);
+    if (controlled) { /* showcase drives the camera */ } else if (this.shakeAmp > 0.0015) {
       const a = this.shakeAmp;
       this.camera.position.set(this.handFrame.position.x + rnd(-a, a), this.handFrame.position.y + rnd(-a, a), this.handFrame.position.z + rnd(-a, a));
       this.camera.quaternion.copy(this.handFrame.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rnd(-a, a) * 0.3)));
@@ -561,7 +574,7 @@ export class Scene3D {
       this.shakeAmp = 0;
       this.camera.position.copy(this.handFrame.position); this.camera.quaternion.copy(this.handFrame.quaternion);
     }
-    if (this.fovPunch) {
+    if (!controlled && this.fovPunch) {
       const k = (t - this.fovPunch.t0) / this.fovPunch.dur;
       this.camera.fov = this.baseFov - this.fovPunch.amt * Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
       this.camera.updateProjectionMatrix();
@@ -592,6 +605,11 @@ export class Scene3D {
     }
     this.particles.update(dt);
 
+    // shadows refresh every few frames (people move slowly); adapt quality if frames are slow
+    const every = this.quality === 0 ? 3 : 8;
+    if (this.quality < 2 && this.frame % every === 0) this.renderer.shadowMap.needsUpdate = true;
+    this.slow = this.slow * 0.97 + dt * 0.03;
+    if (this.frame > 120 && this.frame % 60 === 0 && this.slow > 0.032 && this.quality < 2) this.lowerQuality();
     this.renderer.render(this.scene, this.camera);
 
     // project labels
