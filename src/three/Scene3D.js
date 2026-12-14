@@ -10,7 +10,7 @@ const HUMAN = 0;
 const TABLE_R = 3.2;
 const SEAT_R = 3.8;
 const HAND_DIST = 2.3; // distance from camera to the hand plane
-const SPACING = 0.22; // gap between hand cards (px of overlap)
+const SPACING = 0.19; // gap between hand cards (px of overlap)
 const DECK_POS = new THREE.Vector3(-1.4, 0, -0.1);
 const FLY = 0.7; // seconds
 
@@ -187,11 +187,12 @@ export class Scene3D {
       start: this.clock.elapsedTime + delay, dur, arc, spin,
     };
     mesh.userData.home = pos.clone();
+    mesh.userData.homeQ = quat.clone();
   }
 
   placeCard(mesh, pos, quat) {
     mesh.position.copy(pos); mesh.quaternion.copy(quat);
-    mesh.userData.anim = null; mesh.userData.home = pos.clone();
+    mesh.userData.anim = null; mesh.userData.home = pos.clone(); mesh.userData.homeQ = quat.clone();
   }
 
   seatAngle(i, count) {
@@ -529,6 +530,19 @@ export class Scene3D {
       if (this.handMap.get(u.n) === m && !u.anim) {
         u.lift += ((hov === m ? 0.07 : 0) - u.lift) * Math.min(1, dt * 9);
         m.position.copy(u.home).addScaledVector(up, u.lift).addScaledVector(fwd, u.lift * 0.3);
+        // face the mouse when it is near: the closer, the more the card turns toward it
+        let tx = 0, ty = 0;
+        if (this.pointer.x > -2) {
+          const c = u.home.clone().project(this.camera);
+          const dx = this.pointer.x - c.x, dy = this.pointer.y - c.y;
+          const near = Math.max(0, 1 - Math.hypot(dx * this.camera.aspect, dy) / 0.35);
+          const w = near * near * (hov === m ? 1 : 0.5);
+          ty = THREE.MathUtils.clamp(dx * this.camera.aspect * 1.4, -1, 1) * 0.45 * w;
+          tx = THREE.MathUtils.clamp(-dy * 1.4, -1, 1) * 0.45 * w;
+        }
+        u.tx = (u.tx || 0) + (tx - (u.tx || 0)) * Math.min(1, dt * 10);
+        u.ty = (u.ty || 0) + (ty - (u.ty || 0)) * Math.min(1, dt * 10);
+        if (u.homeQ) m.quaternion.copy(u.homeQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(u.tx, u.ty, 0)));
       }
     }
 
