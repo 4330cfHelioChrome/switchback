@@ -195,13 +195,14 @@ export function drawCardFace(ctx, n) {
 
   // 9. corner indices with suit symbol
   ctx.fillStyle = dark ? hsl(h, 60, 28) : '#fff6d6';
-  ctx.font = '800 38px system-ui, sans-serif';
+  ctx.font = '900 50px system-ui, sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText(String(n), 24, 58);
-  ctx.font = '22px system-ui, sans-serif'; ctx.fillText(SUITS[kind], 26, 84);
-  ctx.save(); ctx.translate(W - 24, H - 58); ctx.rotate(Math.PI);
-  ctx.font = '800 38px system-ui, sans-serif'; ctx.fillText(String(n), 0, 0);
-  ctx.font = '22px system-ui, sans-serif'; ctx.fillText(SUITS[kind], 2, 26); ctx.restore();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = dark ? 'rgba(255,255,255,.85)' : 'rgba(10,0,25,.75)';
+  ctx.strokeText(String(n), 22, 66); ctx.fillText(String(n), 22, 66);
+  ctx.font = '24px system-ui, sans-serif'; ctx.fillText(SUITS[kind], 26, 94);
+  ctx.save(); ctx.translate(W - 22, H - 66); ctx.rotate(Math.PI);
+  ctx.font = '900 50px system-ui, sans-serif'; ctx.strokeText(String(n), 0, 0); ctx.fillText(String(n), 0, 0);
+  ctx.font = '24px system-ui, sans-serif'; ctx.fillText(SUITS[kind], 4, 28); ctx.restore();
 }
 
 export function drawCardBack(ctx) {
