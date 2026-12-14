@@ -126,19 +126,51 @@ const ART = {
   },
 };
 
-export const THEME_NAMES = { 1: 'ABSOLUTE ZERO', 2: 'DEEP FREEZE', 3: 'BLIZZARD', 4: 'GLACIER', 5: 'FROSTBITE', 100: 'GOLD RUSH', 101: 'THUNDERSTRIKE', 102: 'METEOR SHOWER', 103: 'INFERNO', 104: 'SUPERNOVA' };
 export const hasTheme = (n) => !!ART[n];
 
-// Paints the theme art inside the card (clip is applied by the caller) plus a small title ribbon.
+// additive soft light
+function glow(c, x, y, r, col, a = 0.6) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore();
+}
+function stars(c, R, n, ymax = H, col = '255,255,255') {
+  for (let i = 0; i < n; i++) { const x = R() * W, y = R() * ymax, s = R(); c.fillStyle = `rgba(${col},${0.35 + s * 0.65})`; c.fillRect(x, y, 1 + s * 1.5, 1 + s * 1.5); if (s > 0.9) glow(c, x, y, 9, `rgba(${col},1)`, 0.6); }
+}
+// extra depth per theme, drawn after the base art
+const EXTRA = {
+  1(c, R) { glow(c, W / 2, H * 0.42, 130, 'rgba(190,235,255,1)', 0.55); for (let i = 0; i < 26; i++) glow(c, R() * W, R() * H, 4 + R() * 9, 'rgba(255,255,255,1)', 0.7); stars(c, R, 60, H, '220,245,255'); },
+  2(c, R) { glow(c, W / 2, H * 0.28, 120, 'rgba(60,255,190,1)', 0.35); stars(c, R, 40, H * 0.5);
+    c.fillStyle = '#04101e'; c.beginPath(); c.moveTo(0, H - 86); for (let x = 0; x <= W; x += 12) c.lineTo(x, H - 96 - Math.abs(Math.sin(x * 0.045 + 1)) * 54); c.lineTo(W, H - 86); c.fill(); },
+  3(c, R) { glow(c, W * 0.2, H * 0.2, 150, 'rgba(255,255,255,1)', 0.5); for (let i = 0; i < 9; i++) glow(c, R() * W, R() * H, 16 + R() * 26, 'rgba(255,255,255,1)', 0.35);
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 6; c.lineCap = 'round'; for (let i = 0; i < 5; i++) { c.beginPath(); const y = 40 + i * 62; c.moveTo(-10, y); c.bezierCurveTo(W * 0.3, y - 40, W * 0.6, y + 50, W + 10, y - 20); c.stroke(); } },
+  4(c, R) { glow(c, W * 0.7, H * 0.18, 140, 'rgba(210,250,255,1)', 0.6);
+    c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(200,245,255,.12)'; c.beginPath(); c.moveTo(W * 0.65 + i * 10, 0); c.lineTo(W * 0.65 + i * 10 + 40, 0); c.lineTo(W * 0.1 + i * 50, H); c.lineTo(-30 + i * 50, H); c.fill(); } c.restore(); },
+  5(c, R) { glow(c, W / 2, H / 2, 100, 'rgba(170,200,255,1)', 0.7);
+    for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]]) { const g = c.createRadialGradient(x, y, 0, x, y, 120); g.addColorStop(0, 'rgba(235,245,255,.95)'); g.addColorStop(1, 'rgba(235,245,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    stars(c, R, 30, H, '200,225,255'); },
+  100(c, R) { glow(c, W / 2, H * 0.42, 140, 'rgba(255,240,150,1)', 0.8); for (let i = 0; i < 30; i++) { const x = R() * W, y = R() * H; glow(c, x, y, 5 + R() * 8, 'rgba(255,250,200,1)', 0.8); } },
+  101(c, R) { glow(c, 140, H * 0.4, 130, 'rgba(150,170,255,1)', 0.6); glow(c, 150, 70, 60, 'rgba(255,255,255,1)', 0.7); stars(c, R, 25, H * 0.5, '200,210,255'); },
+  102(c, R) { glow(c, W * 0.5, H * 0.95, 160, 'rgba(255,120,30,1)', 0.7); for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(255,${160 + R() * 90 | 0},60,${R()})`; c.fillRect(R() * W, R() * H, 1.5, 1.5); } stars(c, R, 25, H * 0.5, '255,220,200'); },
+  103(c, R) { glow(c, W / 2, H, 220, 'rgba(255,140,20,1)', 0.8); glow(c, W / 2, H * 0.7, 100, 'rgba(255,220,100,1)', 0.35); for (let i = 0; i < 50; i++) glow(c, R() * W, R() * H * 0.85, 2 + R() * 4, 'rgba(255,200,80,1)', 0.9); },
+  104(c, R) { glow(c, W / 2, H / 2, 160, 'rgba(255,200,120,1)', 0.65); glow(c, W / 2, H / 2, 50, 'rgba(255,255,255,1)', 0.9); },
+};
+
+// shared polish: depth vignette, glossy sweep, grain and rim light
+function polish(c, R) {
+  c.save();
+  const v = c.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, H * 0.72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)');
+  c.fillStyle = v; c.fillRect(0, 0, W, H);
+  const gl = c.createLinearGradient(0, 0, W, H * 0.55); gl.addColorStop(0, 'rgba(255,255,255,.22)'); gl.addColorStop(0.45, 'rgba(255,255,255,.05)'); gl.addColorStop(0.5, 'rgba(255,255,255,0)');
+  c.fillStyle = gl; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(0, H * 0.6); c.fill();
+  for (let i = 0; i < 1400; i++) { const x = R() * W, y = R() * H; c.fillStyle = R() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)'; c.fillRect(x, y, 1, 1); }
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.strokeRect(10, 10, W - 20, H - 20);
+  c.restore();
+}
+
+// Paints the theme art inside the card (clip is applied by the caller). No text: the art alone says what the card is.
 export function drawTheme(c, n) {
   const R = rng(n * 977 + 13);
-  c.save();
   ART[n](c, R);
-  c.restore();
-  // title ribbon at the bottom, readable on every theme
-  c.save();
-  c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(40, H - 104, W - 80, 22);
-  c.fillStyle = '#fff'; c.font = '800 12px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = '#000'; c.shadowBlur = 4;
-  c.fillText(THEME_NAMES[n].split('').join(' '), W / 2, H - 93);
-  c.restore();
+  EXTRA[n]?.(c, R);
+  polish(c, R);
 }
