@@ -409,7 +409,9 @@ export class Scene3D {
         this.moveCard(mesh, hp, faceQ, opts); // rises while turning smoothly to face the viewer
         extras.forEach((m, i) => { m.userData.hold = true; this.moveCard(m, hp, faceQ, { ...opts, delay: 0.05 * (extras.length - i) }); });
         const toPile = (m) => { const u = m.userData; u.jx = rnd(-0.14, 0.14); u.jz = rnd(-0.1, 0.1); u.jr = rnd(-0.5, 0.5); this.under.push(m); };
-        this.showcase.beginHover(group || game.center, mesh, centerPos, centerQ, extras, toPile);
+        // a big moment (winning card, long chain, combo) rolls a wilder version
+        const boost = game.winner !== null || (ev?.chain || 0) >= 3 || !!group;
+        this.showcase.beginHover(group || game.center, mesh, centerPos, centerQ, extras, toPile, { boost });
       } else this.moveCard(mesh, centerPos, centerQ, opts);
     }
 
