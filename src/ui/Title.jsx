@@ -7,7 +7,7 @@ const FLOAT = [
   [101, 31, 6, 0.7, 6, 3], [50, 66, 4, 0.65, -6, 1.7], [7, 3, 42, 0.75, 18, 2.6], [100, 93, 40, 0.8, -16, 0.3],
   [77, 40, 80, 0.6, -4, 1.1], [2, 60, 82, 0.7, 8, 2.4],
 ];
-const VERSION = 'v0.28';
+const VERSION = 'v0.29';
 
 function Seg({ value, options, onChange, label, fmt = (v) => v }) {
   return (
