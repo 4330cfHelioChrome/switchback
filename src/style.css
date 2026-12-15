@@ -255,3 +255,16 @@ canvas.punch { animation: punch .5s cubic-bezier(.2, 1.4, .4, 1); }
 
 /* cinematic titles use the display font */
 .special { font-family: var(--display); font-weight: 400; }
+
+/* cinematic variations: title entrances, blackout, CRITICAL stamp */
+.special.v-wave .l { animation: waveL .7s cubic-bezier(.2, 1.8, .4, 1) both; }
+@keyframes waveL { 0% { opacity: 0; transform: translateY(70px) scaleY(.3); } 60% { opacity: 1; transform: translateY(-14px) scaleY(1.15); } 100% { transform: none; } }
+.special.v-spread .l { animation: spreadL .6s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes spreadL { 0% { opacity: 0; transform: translateX(calc((var(--i, 0) - 4) * 60px)) scale(2); filter: blur(6px); } 100% { opacity: 1; transform: none; filter: none; } }
+.special.v-glitch .l { animation: glitchL .5s steps(2, end) both; }
+.special.v-glitch { animation: special 2.5s ease-out forwards, glitchShift .18s steps(2) 6; }
+@keyframes glitchL { 0% { opacity: 0; transform: translate(8px, -6px) skewX(30deg); color: #fff; } 50% { opacity: 1; transform: translate(-6px, 3px) skewX(-20deg); } 100% { opacity: 1; transform: none; } }
+@keyframes glitchShift { 50% { text-shadow: -4px 0 #ff2a6a, 4px 0 #2af0ff, 0 0 30px var(--c); } }
+.blackout { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, rgba(0,0,0,.25) 0, #000 60%); pointer-events: none; z-index: 2; opacity: 0; }
+.crit-stamp { position: absolute; left: 50%; top: 58%; z-index: 9; font: clamp(40px, 7vw, 84px) var(--display); color: #ffe07a; letter-spacing: .08em; -webkit-text-stroke: 3px #5a1800; paint-order: stroke fill; text-shadow: 0 6px 0 rgba(0,0,0,.4), 0 0 40px #ff9a1f; transform: translate(-50%, -50%) rotate(-8deg); pointer-events: none; animation: crit 2.2s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes crit { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(4); } 12% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); } 20% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.12); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(1.05); } }
