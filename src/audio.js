@@ -33,6 +33,8 @@ function noise(dur, { vol = 0.3, f0 = 1000, f1 = null, q = 1, type = 'bandpass',
 
 const SOUNDS = {
   click: () => tone(520, 0.06, { type: 'triangle', vol: 0.15 }),
+  hover: () => tone(1250, 0.025, { type: 'sine', vol: 0.04 }),
+  whoosh: () => { noise(0.45, { vol: 0.16, f0: 400, f1: 3200, q: 0.9, attack: 0.12 }); tone(220, 0.4, { type: 'triangle', vol: 0.08, to: 440, at: 0.05 }); },
   bad: () => { tone(180, 0.14, { type: 'square', vol: 0.12, to: 120 }); },
   turn: () => { tone(660, 0.12, { type: 'sine', vol: 0.18 }); tone(990, 0.18, { type: 'sine', vol: 0.15, at: 0.09 }); },
   deal: () => noise(0.07, { vol: 0.12, f0: 3500, f1: 1800, q: 0.8 }),
