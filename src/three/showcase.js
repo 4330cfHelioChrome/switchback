@@ -160,6 +160,47 @@ export function mergeShows(ns) {
     cards: ns,
   };
 }
+// ---------- every play rolls its own version of a card's cinematic ----------
+const LAND_CAMS = ['dolly', 'orbit', 'crane', 'low', 'whip', 'spiral', 'topdown', 'dutch', 'zoom', 'pull'];
+const HOVER_MODES = ['orbit', 'rise', 'flyby', 'pullback', 'topdown', 'whip', 'dollyzoom', 'handheld', 'dutch'];
+const TALL = new Set(['royal', 'blackhole', 'nova', 'clockwork', 'phantom']); // big props over the middle: keep the camera outside
+const TWISTS = ['slowmo', 'double', 'blackout', 'spin', 'punch', 'quake', 'tilt'];
+const BANNERS = ['slam', 'wave', 'spread', 'glitch'];
+const seen = {}; // per card: how often played, last camera choices
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+
+// boost: a winning card, a long chain or a combo: more twists, better odds of a CRITICAL
+export function vary(cfg, key, boost = false) {
+  const m = (seen[key] ||= { n: 0, cam: null, mode: null, banner: null }); m.n++;
+  const tall = !!cfg.look || cfg.objs.some((o) => TALL.has(o));
+  const fresh = (own, pool, last) => {
+    const opts = pool.filter((x) => x !== last);
+    return own !== last && Math.random() < 0.3 ? own : pickOne(opts); // the card's signature shot now and then, never twice in a row
+  };
+  const cam = cfg.look ? cfg.cam : fresh(cfg.cam, tall ? LAND_CAMS.filter((c) => c !== 'topdown' && c !== 'spiral') : LAND_CAMS, m.cam);
+  const mode = fresh(cfg.mode, tall ? HOVER_MODES.filter((x) => x !== 'topdown') : HOVER_MODES, m.mode);
+  const sign = Math.random() < 0.5 ? -1 : 1;
+  const o = cfg.orb, grow = tall ? rnd(1, 1.2) : rnd(0.9, 1.15);
+  const orb = { ...o, dir: sign, a0: rnd(0, Math.PI * 2), rev: o.rev * rnd(0.7, 1.35), r0: o.r0 * grow, r1: o.r1 * grow, h0: o.h0 * rnd(0.85, 1.2), h1: o.h1 * rnd(0.85, 1.2) };
+  const twists = new Set();
+  const nT = 1 + (boost ? 1 : 0) + (Math.random() < 0.35 ? 1 : 0);
+  while (twists.size < nT) twists.add(pickOne(TWISTS));
+  const crit = Math.random() < (boost ? 0.3 : 0.1);
+  if (crit) { twists.add('slowmo'); twists.add('punch'); }
+  const banner = pickOne(BANNERS.filter((b) => b !== m.banner));
+  const hue = rnd(-0.05, 0.05); // a slightly different shade each time, same theme
+  const shade = (c) => { const k = new THREE.Color(...c); const h = {}; k.getHSL(h); k.setHSL((h.h + hue + 1) % 1, h.s, h.l); return [k.r, k.g, k.b]; };
+  m.cam = cam; m.mode = mode; m.banner = banner;
+  return {
+    ...cfg, cam, mode, orb, dir: sign * (cfg.dir || 1), twists, crit, banner,
+    a: shade(cfg.a), b: shade(cfg.b), c: shade(cfg.c),
+    burstMul: crit ? 2 : rnd(0.8, 1.3),
+    hoverMul: (m.n >= 3 ? 0.75 : 1) * rnd(0.9, 1.1), // repeats get to the point faster
+    dur: cfg.dur * (crit ? 1.15 : rnd(0.92, 1.08)),
+    varied: true,
+  };
+}
+
 const showKey = (n) => (Array.isArray(n) ? n.join(',') : String(n));
 const showCfg = (n) => (Array.isArray(n) ? mergeShows(n) : SHOWS[n]);
 
@@ -187,15 +228,17 @@ export class Showcase {
 
   // ---------- hover phase: the card floats up, the camera circles it, then it slams into the middle ----------
   // n: a card number, or the cards of a combo (then `mesh` is the last card and `extras` the ones before it)
-  beginHover(n, mesh, centerPos, centerQ, extras = [], onExtraLand = null) {
-    const cfg = showCfg(n); const c = this.ctx;
-    if (!cfg) return;
+  beginHover(n, mesh, centerPos, centerQ, extras = [], onExtraLand = null, { boost = false } = {}) {
+    const base = showCfg(n); const c = this.ctx;
+    if (!base) return;
+    const cfg = vary(base, showKey(n), boost);
     this.stop();
     for (const f of Object.values(this.fields)) f.clear();
     const t0 = c.clock.elapsedTime;
     (cfg.parts || [cfg]).forEach((p, i) => setTimeout(() => sfx.rise(p.snd), i * 140));
-    this.follow = { n: showKey(n), ns: Array.isArray(n) ? n : [n], cfg, mesh, extras, onExtraLand, t0, hoverT: cfg.mini ? 1.6 : 2.6, dur: cfg.mini ? 1.9 : 2.9, released: false, centerPos, centerQ, cam: c.camera.position.clone(), look: V(0, -0.05, 0.3), nextRing: 0.9 };
+    this.follow = { n: showKey(n), ns: Array.isArray(n) ? n : [n], cfg, mesh, extras, onExtraLand, t0, hoverT: (cfg.mini ? 1.6 : 2.6) * cfg.hoverMul, dur: (cfg.mini ? 1.9 : 2.9) * cfg.hoverMul, released: false, centerPos, centerQ, cam: c.camera.position.clone(), look: V(0, -0.05, 0.3), nextRing: 0.9 };
     this.followHidden = []; // the hand stays visible (it has its own camera)
+    for (const m of [mesh, ...extras]) m.userData.hq = null;
     const u = c.sky.mat.uniforms;
     u.uMode.value = cfg.sky; u.uA.value.copy(col(cfg.a)); u.uB.value.copy(col(cfg.b)); u.uC.value.copy(col(cfg.c));
   }
@@ -210,12 +253,21 @@ export class Showcase {
       f.onExtraLand?.(m);
     });
     f.mesh.userData.hold = false; f.mesh.scale.setScalar(1);
+    for (const m of [f.mesh, ...f.extras]) m.userData.hq = null;
     this.ctx.moveCard(f.mesh, f.centerPos, f.centerQ, { dur: 0.3, arc: 0, delay: f.extras.length ? 0.06 : 0 });
   }
   updateFollow(t, dt) {
     const f = this.follow, c = this.ctx, cfg = f.cfg, o = cfg.orb;
     const el = t - f.t0, k = Math.min(1, el / f.hoverT);
     if (el >= f.hoverT) this.releaseHover();
+    // twist: the lights go out just before the hit
+    if (cfg.twists?.has('blackout') && !f.released) {
+      const b = sm(f.hoverT - 0.75, f.hoverT - 0.05, el);
+      if (b > 0) {
+        if (!this.blackout) { this.blackout = document.createElement('div'); this.blackout.className = 'blackout'; c.overlay.append(this.blackout); }
+        this.blackout.style.opacity = String(b * 0.88);
+      }
+    }
     const all = [...f.extras, f.mesh], N = all.length;
     const pos = N > 1 ? V(0, 1.5, 0) : f.mesh.position; // the camera aims at the middle of the group
     const e = easeIO(k);
@@ -231,7 +283,13 @@ export class Showcase {
         // turn toward the camera gradually (never a sudden snap); the outer cards fan out a little
         const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(c.camera.position, mesh.position, V(0, 1, 0)));
         face.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.sin(el * 2 + i) * 0.12 - o * 0.12));
-        if (!mesh.userData.anim) mesh.quaternion.slerp(face, 1 - Math.exp(-dt * 4));
+        if (!mesh.userData.anim) {
+          const u = mesh.userData;
+          u.hq = (u.hq || mesh.quaternion.clone()).slerp(face, 1 - Math.exp(-dt * 4));
+          mesh.quaternion.copy(u.hq);
+          // twist: the card spins twice before it drops
+          if (cfg.twists?.has('spin')) mesh.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), easeIO(sm(f.hoverT * 0.4, f.hoverT * 0.95, el)) * Math.PI * 4));
+        }
         if (mesh.userData.anim) mesh.scale.setScalar(1 + (N > 1 ? 0.05 : 0.25) * Math.min(1, el / 0.8));
       }
     });
@@ -272,8 +330,9 @@ export class Showcase {
   }
 
   play(n) {
-    const cfg = showCfg(n);
+    const cfg = this.follow && this.follow.n === showKey(n) ? this.follow.cfg : (showCfg(n) && vary(showCfg(n), showKey(n)));
     if (!cfg) return false;
+    this.blackout?.remove(); this.blackout = null;
     const fol = this.follow && this.follow.n === showKey(n) ? { pos: this.followPos.clone(), look: this.followLook.clone() } : null;
     const hidden = this.followHidden || [];
     this.follow = null; this.followHidden = null;
@@ -282,7 +341,7 @@ export class Showcase {
     const t0 = c.clock.elapsedTime;
     const sky = c.sky.mat.uniforms;
     sky.uMode.value = cfg.sky; sky.uA.value.copy(col(cfg.a)); sky.uB.value.copy(col(cfg.b)); sky.uC.value.copy(col(cfg.c));
-    this.cur = { n: showKey(n), cfg, t0, objs: [], nextBolt: 0.4, nextMeteor: 0.3, hidden, start: fol };
+    this.cur = { n: showKey(n), cfg, t0, objs: [], nextBolt: 0.4, nextMeteor: 0.3, hidden, start: fol, punch: cfg.twists.has('punch') ? 1 : 0, doubled: false };
     for (const kind of cfg.objs) this.build(kind);
     this.banner(Array.isArray(n) ? null : n, cfg);
     const sp = this.F('spark');
@@ -293,14 +352,37 @@ export class Showcase {
     sky.uFlash.value = 1.6; c.shakeAmp = Math.max(c.shakeAmp, cfg.mini ? 0.1 : 0.22);
     // --- maximum impact: hit-stop + slow-motion, sound, haptics, screen punch, speed lines, shockwaves, floor cracks ---
     (cfg.parts || [cfg]).forEach((p, i) => setTimeout(() => sfx.hit(p.snd), i * 110));
-    if (!cfg.mini) { c.slowmo = performance.now(); this.impactOverlay(cfg); }
+    if (!cfg.mini || cfg.twists.has('slowmo')) { c.slowmo = performance.now(); this.impactOverlay(cfg); }
+    if (cfg.crit) this.critical(cfg);
+    if (cfg.twists.has('quake')) c.shakeAmp = Math.max(c.shakeAmp, 0.3);
     try { navigator.vibrate?.(cfg.mini ? [40] : [60, 30, 120]); } catch { /* optional */ }
     for (let i = 0; i < 4; i++) c.fx.ring(V(), i % 2 ? 0xffffff : new THREE.Color(cfg.css), { size: 5 + i * 2.5, dur: 1.1 + i * 0.3, delay: i * 0.12 });
     c.particles.emit(V(0, 0.1, 0), 260, { color: new THREE.Color(cfg.css), speed: 4.2, life: 1.8, spread: 2.4, up: 0.8 });
     c.particles.emit(V(0, 0.1, 0), 120, { color: 0xffffff, speed: 5, life: 1.2, spread: 2.8, up: 0.5 });
     const ck = crackDecal(cfg.css); c.scene.add(ck); this.cur.objs.push({ kind: 'crack', g: ck, parts: [ck] });
-    for (const p of cfg.parts || [cfg]) this.themeBurst(p);
+    for (const p of cfg.parts || [cfg]) this.themeBurst(p, cfg.burstMul);
     return true;
+  }
+
+  // CRITICAL: a rare, bigger version of the hit
+  critical(cfg) {
+    const c = this.ctx, col = new THREE.Color(cfg.css);
+    const el = document.createElement('div'); el.className = 'crit-stamp'; el.textContent = 'CRITICAL!';
+    c.overlay.append(el); setTimeout(() => el.remove(), 2200);
+    for (let i = 0; i < 4; i++) c.fx.ring(V(), i % 2 ? 0xffd96a : col, { size: 8 + i * 3, dur: 1.4 + i * 0.25, delay: 0.1 + i * 0.1 });
+    c.fx.pillar(V(), 0xffd96a, { dur: 1.4, height: 9 });
+    c.shakeAmp = Math.max(c.shakeAmp, 0.32); c.sky.mat.uniforms.uFlash.value = 2.4;
+    setTimeout(() => sfx.play('boom'), 120);
+  }
+
+  // second shockwave in the middle of the show
+  doubleHit(cfg) {
+    const c = this.ctx, col = new THREE.Color(cfg.css);
+    c.sky.mat.uniforms.uFlash.value = 1.3; c.shakeAmp = Math.max(c.shakeAmp, 0.18);
+    for (let i = 0; i < 3; i++) c.fx.ring(V(), i % 2 ? 0xffffff : col, { size: 5 + i * 2.5, dur: 1 + i * 0.2, delay: i * 0.08 });
+    c.particles.emit(V(0, 0.1, 0), 180, { color: col, speed: 4, life: 1.4, spread: 2.4, up: 0.8 });
+    this.impactOverlay(cfg);
+    sfx.hit(cfg.snd);
   }
 
   impactOverlay(cfg) {
@@ -314,10 +396,10 @@ export class Showcase {
   }
 
   // card-specific explosion at the moment of impact
-  themeBurst(cfg) {
+  themeBurst(cfg, mul = 1) {
     const c = this.ctx, o = (k) => this.cur.objs.find((x) => x.kind === k);
     const sp = this.F('spark'), F = this.F('flame'), S = this.F('shard'), sn = this.F('snow');
-    const radial = (n, fn) => { for (let i = 0; i < n; i++) fn(rnd(0, 6.28), rnd(1.2, 5)); };
+    const radial = (n, fn) => { for (let i = 0; i < Math.round(n * mul); i++) fn(rnd(0, 6.28), rnd(1.2, 5)); };
     if (cfg.burst) { const B = this.F(cfg.burst.k); radial(cfg.burst.n, (a, sp2) => B.spawn({ pos: [0, 0.3, 0], vel: [Math.cos(a) * sp2 * 1.3, rnd(1, 4.5), Math.sin(a) * sp2 * 1.3], life: rnd(0.9, 1.8), size: rnd(0.14, 0.34), gravity: -2.2, drag: 0.3, tint: cfg.burst.tint, rotv: rnd(-4, 4) })); return; }
     switch (cfg.snd) {
       case 'ice': radial(70, (a, s) => S.spawn({ pos: [0, 0.2, 0], vel: [Math.cos(a) * s, rnd(2, 5), Math.sin(a) * s], life: rnd(0.9, 1.6), size: rnd(0.3, 0.7), gravity: -5, rotv: rnd(-6, 6), bounce: 0.3 })); break;
@@ -385,8 +467,8 @@ export class Showcase {
     const flash = document.createElement('div');
     flash.className = 'screen-flash'; flash.style.background = cfg.css;
     const b = document.createElement('div');
-    b.className = 'special'; b.style.setProperty('--c', cfg.css);
-    const letters = [...cfg.title].map((ch, i) => `<span class="l" style="animation-delay:${i * 45}ms">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
+    b.className = `special v-${cfg.banner || 'slam'}`; b.style.setProperty('--c', cfg.css);
+    const letters = [...cfg.title].map((ch, i) => `<span class="l" style="--i:${i};animation-delay:${i * 45}ms">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
     b.innerHTML = `<div class="rar">${cfg.rar}${n ? ` · CARD ${n}` : ''}</div><div>${letters}</div><small>${cfg.sub}</small>`;
     o.append(flash, b);
     setTimeout(() => { flash.remove(); b.remove(); }, cfg.hold || 2800);
@@ -440,6 +522,7 @@ export class Showcase {
 
   stop() {
     const c = this.ctx;
+    this.blackout?.remove(); this.blackout = null;
     if (this.vic) { this.vic = null; const u = c.sky.mat.uniforms; u.uMix.value = 0; u.uFlash.value = 0; c.camera.position.copy(c.handFrame.position); c.camera.quaternion.copy(c.handFrame.quaternion); c.camera.fov = c.baseFov; c.camera.updateProjectionMatrix(); }
     if (this.follow) {
       const f = this.follow;
@@ -493,8 +576,11 @@ export class Showcase {
     const look = l0.clone().lerp(ps.look, win).lerp(V(0, -0.05, 0.3), wout);
     c.camera.position.copy(pos); c.camera.lookAt(look);
     if (ps.roll) c.camera.rotateZ(ps.roll * win * (1 - wout));
+    if (cfg.twists?.has('tilt')) c.camera.rotateZ(Math.sin(el * 1.7) * 0.13 * win * (1 - wout)); // twist: the horizon sways
+    if (cfg.twists?.has('double') && !this.cur.doubled && k > 0.45) { this.cur.doubled = true; this.doubleHit(cfg); } // twist: a second shockwave
     if (c.shakeAmp > 0.0015) { const a = c.shakeAmp; c.camera.position.x += rnd(-a, a); c.camera.position.y += rnd(-a, a); c.shakeAmp *= Math.pow(0.04, dt); }
-    c.camera.fov = c.baseFov + ps.fov * win * (1 - wout);
+    c.camera.fov = c.baseFov + ps.fov * win * (1 - wout) - 24 * this.cur.punch; // twist: zoom punch on impact
+    this.cur.punch *= Math.pow(0.015, dt);
     c.camera.updateProjectionMatrix();
 
     // weather (pixel sprites)
