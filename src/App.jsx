@@ -2,10 +2,13 @@ import { sfx } from './audio.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   createGame, isPlayable, isReverse, canDraw, playCards, change, drawCard, nextRound, isMatchOver, matchLeader,
-  chainMult, playPoints, MIN_PLAYERS, MAX_PLAYERS, TURN_SECONDS,
+  chainMult, playPoints, TURN_SECONDS,
 } from './game/rules.js';
 import { botDecide, applyDecision, PERSONAS } from './game/bot.js';
 import { cardMeta, isShowcase, isMini } from './game/cardStyle.js';
+import Title from './ui/Title.jsx';
+import HowTo from './ui/HowTo.jsx';
+import Portrait from './ui/Portrait.jsx';
 
 const HUMAN = 0;
 const BUSY_MS = 800;
@@ -38,6 +41,15 @@ const LINES = {
 };
 const pickLine = (persona, kind) => { const l = LINES[persona]?.[kind]; return l ? l[Math.floor(Math.random() * l.length)] : null; };
 const name = (i) => (i === HUMAN ? 'You' : AVATARS[i].name);
+const TIPS = [
+  'A card exactly 10 against the direction always fits: a reverse card.',
+  'Cards that follow by 1 can go down together as a combo.',
+  'Play on your own turns in a row to build a CHAIN, up to ×3.',
+  'Change flips the direction for everyone. Use it to block a player about to win.',
+  'Cards 1 to 10 and 95 to 104 have their own cinematic.',
+  'Press Esc to pause, C to Change, D to Draw 1.',
+];
+const MEDALS = ['🥇', '🥈', '🥉'];
 const sorted = (h) => [...h].sort((a, b) => a - b);
 const num = (v) => (v < 0 ? `−${-v}` : `${v}`); // true minus sign
 const signed = (v) => (v > 0 ? `+${v}` : num(v));
@@ -53,6 +65,13 @@ export default function App() {
   const [pop, setPop] = useState(null); // combo / chain / reverse popup
   const [sel, setSel] = useState([]); // cards picked for a combo
   const [showResult, setShowResult] = useState(false);
+  const [howTo, setHowTo] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [splash, setSplash] = useState(null); // { key, big, small, kind }
+  const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
+  const timerRef = useRef({ game: null, left: null });
+  const splashTimer = useRef(null);
+  const keyRef = useRef(() => {});
   const [chat, setChat] = useState([]);
   const [chatText, setChatText] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
@@ -116,6 +135,7 @@ export default function App() {
     setChat([]);
     setSel([]);
     setShowResult(false);
+    setPaused(false);
     setGame(g);
   }
 
@@ -170,10 +190,14 @@ export default function App() {
   useEffect(() => {
     if (!game || game.winner !== null || game.turn !== HUMAN) { setTimeLeft(null); return; }
     if (busyRef.current || loading) { setTimeLeft(TURN_SECONDS); return; } // the clock starts when animations are over
-    const end = Date.now() + TURN_SECONDS * 1000;
-    setTimeLeft(TURN_SECONDS);
+    if (paused) return; // frozen; resumes from where it stopped
+    const from = timerRef.current.game === game && timerRef.current.left ? timerRef.current.left : TURN_SECONDS;
+    timerRef.current = { game, left: from };
+    const end = Date.now() + from * 1000;
+    setTimeLeft(from);
     const id = setInterval(() => {
       const left = Math.ceil((end - Date.now()) / 1000);
+      timerRef.current.left = left;
       if (left <= 0) {
         clearInterval(id);
         if (gameRef.current !== game) return; // a move already happened: never auto-change on a stale turn
@@ -182,7 +206,7 @@ export default function App() {
       } else setTimeLeft(left);
     }, 250);
     return () => clearInterval(id);
-  }, [game, busy, loading]);
+  }, [game, busy, loading, paused]);
 
   function showPop(lp) {
     const lines = [];
@@ -240,7 +264,7 @@ export default function App() {
 
   // Bots think (longer when torn, depending on personality), then move.
   useEffect(() => {
-    if (!game || game.winner !== null || game.turn === HUMAN) return;
+    if (!game || game.winner !== null || game.turn === HUMAN || paused) return;
     const who = game.turn, persona = AVATARS[who].persona;
     const d = botDecide(game, persona);
     const [lo, hi] = PERSONAS[persona].think;
@@ -261,7 +285,7 @@ export default function App() {
       }
     }, () => live && gameRef.current === game), think + extraDelay.current);
     return () => { live = false; clearTimeout(t); clearTimeout(startThinking); };
-  }, [game]);
+  }, [game, paused]);
 
   function playHuman(cards) {
     const next = playCards(game, cards);
@@ -273,7 +297,7 @@ export default function App() {
   // Clicking a card in 3D. A card that can start a combo is picked first: tap the next card to add it,
   // tap the last picked card again to play. Unplayable cards just explain why not.
   clickRef.current = (n) => {
-    if (!game || game.winner !== null || busy) return;
+    if (!game || game.winner !== null || busy || paused) return;
     if (game.turn !== HUMAN) return say("It's not your turn.");
     const hand = game.hands[HUMAN];
     const step = game.direction === 'ascending' ? 1 : -1;
@@ -300,41 +324,80 @@ export default function App() {
   };
 
   const onChange = () => {
-    if (game.turn !== HUMAN || game.winner !== null || busy) return;
+    if (game.turn !== HUMAN || game.winner !== null || busy || paused) return;
     commit(change(game), { type: 'change', player: HUMAN }, 'You changed direction');
   };
   const onDraw = () => {
-    if (game.turn !== HUMAN || game.winner !== null || busy) return;
+    if (game.turn !== HUMAN || game.winner !== null || busy || paused) return;
     if (game.deck.length === 0) return say('The deck is empty.');
     if (!canDraw(game)) return say("You can't draw twice in a row.");
     commit(drawCard(game), { type: 'draw', player: HUMAN }, 'You drew a card');
   };
 
+  const splashUntil = useRef(0);
+  const flash = (big, small, kind = '', ms = 1300) => {
+    splashUntil.current = Date.now() + ms;
+    setSplash({ key: Date.now(), big, small, kind });
+    clearTimeout(splashTimer.current);
+    splashTimer.current = setTimeout(() => setSplash(null), ms);
+  };
+  // round start
+  useEffect(() => {
+    if (!game || loading) return;
+    const r = game.match.round, R = game.match.rounds;
+    sfx.play('whoosh');
+    flash(R > 1 ? `ROUND ${r}` : 'DEAL!', R > 1 ? (r === R ? 'FINAL ROUND' : `OF ${R}`) : 'EMPTY YOUR HAND FIRST', 'round', 1700);
+  }, [game?.match.round, game?.match.rounds, loading, inGame]);
+  // your turn (once the table is free)
+  const ready = !!game && game.turn === HUMAN && game.winner === null && !busy && !loading;
+  const wasReady = useRef(false);
+  useEffect(() => {
+    let t;
+    if (ready && !wasReady.current) {
+      // after the round splash if one is showing
+      const g = game, wait = Math.max(0, splashUntil.current - Date.now());
+      t = setTimeout(() => { if (gameRef.current === g) flash('YOUR TURN', g.direction === 'ascending' ? `▲ HIGHER THAN ${g.center}` : `▼ LOWER THAN ${g.center}`, 'turn', 1000); }, wait);
+    }
+    wasReady.current = ready;
+    return () => clearTimeout(t);
+  }, [ready]);
+
+  // keyboard: C change, D draw, Enter play the picked cards, Esc cancel / pause
+  keyRef.current = (e) => {
+    if (!game || e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    if (k === 'escape') { if (howTo) setHowTo(false); else if (sel.length) setSel([]); else if (!showResult) setPaused((v) => !v); }
+    else if (paused) return;
+    else if (k === 'c') onChange();
+    else if (k === 'd') onDraw();
+    else if (k === 'enter' && sel.length && myTurnNow()) playHuman(sel);
+  };
+  const myTurnNow = () => game && game.turn === HUMAN && game.winner === null && !busy;
+  useEffect(() => {
+    const onKey = (e) => keyRef.current(e);
+    // button sounds: a soft tick on hover, a click on press
+    let last = null;
+    const over = (e) => { const b = e.target.closest?.('button'); if (b && b !== last && !b.disabled) { last = b; sfx.play('hover'); } if (!b) last = null; };
+    const down = (e) => { sfx.unlock(); const b = e.target.closest?.('button'); if (b && !b.disabled) sfx.play('click'); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerover', over);
+    window.addEventListener('pointerdown', down);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerover', over); window.removeEventListener('pointerdown', down); };
+  }, []);
+
+  const toggleMute = () => { sfx.unlock(); sfx.setMuted(!muted); setMuted(!muted); };
+
   if (!game) {
     return (
-      <main className="menu">
-        <h1 className="logo">SWITCH<span>BACK</span></h1>
-        <p>Empty your hand first. Combos, reverse cards and chains score points.</p>
-        <label>
-          Players ({MIN_PLAYERS}-{MAX_PLAYERS}){' '}
-          <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
-            {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i).map((n) => (
-              <option key={n} value={n}>{n} (you + {n - 1} bots)</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Rounds{' '}
-          <select value={rounds} onChange={(e) => { setRounds(Number(e.target.value)); localStorage.setItem('sb-rounds', e.target.value); }}>
-            {ROUND_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
-        </label>
-        <label className="safe">
-          <input type="checkbox" checked={safe} onChange={(e) => { setSafe(e.target.checked); localStorage.setItem('sb-safe', e.target.checked ? '1' : '0'); }} />{' '}
-          Compatibility graphics (use if the table or people are invisible)
-        </label>
-        <button className="primary big-btn" onClick={start}>Play</button>
-      </main>
+      <>
+        <Title
+          count={count} setCount={setCount}
+          rounds={rounds} setRounds={(r) => { setRounds(r); localStorage.setItem('sb-rounds', String(r)); }} roundOptions={ROUND_OPTIONS}
+          safe={safe} setSafe={(v) => { setSafe(v); localStorage.setItem('sb-safe', v ? '1' : '0'); }}
+          muted={muted} toggleMute={toggleMute} onPlay={start} onHowTo={() => setHowTo(true)}
+        />
+        {howTo && <HowTo onClose={() => setHowTo(false)} />}
+      </>
     );
   }
 
@@ -342,29 +405,59 @@ export default function App() {
   const m = game.match;
   const over = isMatchOver(game);
   const selPts = sel.length ? playPoints(sel.length, isReverse(game, sel[0]), game.chain[HUMAN] + 1) : 0;
+  const order = game.hands.map((_, i) => i).sort((a, b) => (game.roundResult ? m.totals[b] - m.totals[a] : 0));
+  const total = (i) => m.totals[i] + (game.roundResult ? 0 : game.scores[i]);
+  const leader = game.hands.length && Math.max(...game.hands.map((_, i) => total(i))) > 0 ? game.hands.map((_, i) => total(i)).indexOf(Math.max(...game.hands.map((_, i) => total(i)))) : -1;
+  const asc = game.direction === 'ascending';
+  const humanWon = over && matchLeader(game) === HUMAN;
   return (
-    <main className="game">
+    <main className={`game ${paused ? 'is-paused' : ''}`}>
       <div className="viewport">
         <canvas ref={canvasRef} />
-        {loading && <div className="loading"><div className="spinner" />Setting the table...</div>}
+        {loading && (
+          <div className="loading">
+            <h1 className="logo small"><span className="w1">SWITCH</span><span className="w2">BACK</span></h1>
+            <div className="bar"><i /></div>
+            <p>Setting the table...</p>
+            <p className="tip">TIP · {tip}</p>
+          </div>
+        )}
         <div className="overlay" ref={overlayRef} />
-        <button className="sound-btn" title="Sound" aria-label={muted ? "Unmute" : "Mute"} onClick={() => { sfx.unlock(); sfx.setMuted(!muted); setMuted(!muted); }}>{muted ? '🔇' : '🔊'}</button>
       </div>
 
-      <div className="hud top">
+      <div className="topbar">
         {game.winner !== null ? (
-          <span className="win">{name(game.winner)} won the round!</span>
+          <div className="turnbox done"><b>{name(game.winner)} {game.winner === HUMAN ? 'win' : 'wins'} the round!</b></div>
         ) : (
-          <>
-            <b>{myTurn ? 'Your turn' : `${name(game.turn)} is thinking...`}</b>
-            {myTurn && timeLeft !== null && <span className={`timer ${timeLeft <= 5 ? 'low' : ''}`}>⏱ {timeLeft}s</span>}
-            <span className="dir">{game.direction === 'ascending' ? '▲ ASCENDING · play higher than' : '▼ DESCENDING · play lower than'} <strong>{game.center}</strong></span>
+          <div className={`turnbox ${myTurn ? 'mine' : ''}`}>
+            <div className={`ring ${myTurn && timeLeft !== null && timeLeft <= 5 ? 'low' : ''}`} style={{ '--p': myTurn && timeLeft !== null ? timeLeft / TURN_SECONDS : 1 }} title="Time left">
+              <svg viewBox="0 0 36 36" aria-hidden="true"><circle className="track" cx="18" cy="18" r="15.5" /><circle className="arc" cx="18" cy="18" r="15.5" /></svg>
+              <span>{myTurn && timeLeft !== null ? timeLeft : <Portrait av={AVATARS[game.turn]} you={game.turn === HUMAN} size={26} />}</span>
+            </div>
+            <div className="turn-text">
+              <small>{myTurn ? 'YOUR TURN' : `${name(game.turn).toUpperCase()}'S TURN`}</small>
+              <b>{myTurn ? (asc ? 'Play higher' : 'Play lower') : 'is thinking...'}</b>
+            </div>
+            <div className={`dirbadge ${asc ? 'up' : 'down'}`} title={asc ? 'Ascending' : 'Descending'}>
+              <span className="arrow">{asc ? '▲' : '▼'}</span>
+              <span className="center-card">{game.center}</span>
+            </div>
             {game.chain[HUMAN] > 0 && <span className="chain-badge" title="Your chain multiplier for the next play">CHAIN ×{chainMult(game.chain[HUMAN] + 1).toFixed(1)}</span>}
-          </>
+          </div>
         )}
       </div>
 
+      <div className="corner-btns">
+        <button className="icon-btn" title="Sound" aria-label={muted ? 'Unmute' : 'Mute'} onClick={toggleMute}>{muted ? '🔇' : '🔊'}</button>
+        <button className="icon-btn" title="Pause (Esc)" aria-label="Pause" onClick={() => setPaused(true)}><span className="pause-ico" /></button>
+      </div>
+
       {toast && <div className="toast">{toast}</div>}
+      {splash && (
+        <div key={splash.key} className={`splash ${splash.kind}`}>
+          <b>{splash.big}</b>{splash.small && <small>{splash.small}</small>}
+        </div>
+      )}
       {pop && (
         <div key={pop.key} className={`bonus-pop ${pop.big ? 'big' : ''} ${pop.who === HUMAN ? 'me' : ''}`}>
           {pop.who !== HUMAN && <small>{name(pop.who)}</small>}
@@ -376,51 +469,75 @@ export default function App() {
       <div className="hud actions">
         {sel.length > 0 && (
           <>
-            <button className="primary combo-btn" disabled={!myTurn || busy} onClick={() => playHuman(sel)}>
-              Play {sel.length > 1 ? `${sel[0]}→${sel[sel.length - 1]}` : sel[0]} (+{selPts})
+            <button className="act gold combo-btn" disabled={!myTurn || busy} onClick={() => playHuman(sel)}>
+              <span className="act-ico">✦</span><span className="act-txt">Play {sel.length > 1 ? `${sel[0]}→${sel[sel.length - 1]}` : sel[0]}<small>+{selPts} pts</small></span><kbd>↵</kbd>
             </button>
-            <button onClick={() => setSel([])} aria-label="Cancel selection">✕ Cancel</button>
+            <button className="act ghost" onClick={() => setSel([])} aria-label="Cancel selection"><span className="act-ico">✕</span><span className="act-txt">Cancel</span><kbd>Esc</kbd></button>
           </>
         )}
-        <button disabled={!myTurn || busy} onClick={onChange} aria-label="Change direction and skip turn">⇅ Change</button>
-        <button disabled={!myTurn || busy} onClick={onDraw} aria-label="Draw one card and skip turn">＋ Draw 1</button>
+        <button className="act change" disabled={!myTurn || busy} onClick={onChange} aria-label="Change direction and skip turn">
+          <span className="act-ico">⇅</span><span className="act-txt">Change<small>flip direction</small></span><kbd>C</kbd>
+        </button>
+        <button className="act draw" disabled={!myTurn || busy || !canDraw(game)} onClick={onDraw} aria-label="Draw one card and skip turn">
+          <span className="act-ico">＋</span><span className="act-txt">Draw 1<small>{game.deck.length} left</small></span><kbd>D</kbd>
+        </button>
       </div>
 
-      <div className="scores" aria-label="Scores">
-        <div className="scores-head">Round {m.round}/{m.rounds}</div>
+      <div className="scores panel" aria-label="Scores">
+        <div className="scores-head"><span>ROUND {m.round}<em>/{m.rounds}</em></span><span>PTS</span></div>
         {game.hands.map((h, i) => (
           <div key={i} className={`score-row ${game.turn === i && game.winner === null ? 'on' : ''}`}>
-            <span className="score-name">{name(i)}{i !== HUMAN && <em>{PERSONAS[AVATARS[i].persona].label}</em>}</span>
+            <Portrait av={AVATARS[i]} you={i === HUMAN} size={28} />
+            <span className="score-name">{name(i)}{leader === i && <i className="crown" title="Leader">♛</i>}{i !== HUMAN && <em>{PERSONAS[AVATARS[i].persona].label}</em>}</span>
             <span className="score-cards" title="Cards in hand">{h.length}<i /></span>
-            <span className="score-pts">{num(m.totals[i] + (game.roundResult ? 0 : game.scores[i]))}</span>
+            <span className="score-pts">{num(total(i))}</span>
           </div>
         ))}
       </div>
 
       {showResult && game.roundResult && (
-        <div className="result">
-          <div className="result-card">
-            <h2>{over ? `${name(matchLeader(game))} ${matchLeader(game) === HUMAN ? 'win' : 'wins'} the match!` : `Round ${m.round} of ${m.rounds}`}</h2>
+        <div className="modal result">
+          <div className={`panel result-card ${over ? (humanWon ? 'victory' : 'defeat') : ''}`}>
+            <small className="result-kicker">{over ? 'MATCH OVER' : `ROUND ${m.round} OF ${m.rounds}`}</small>
+            <h2>{over ? (humanWon ? 'VICTORY!' : `${name(matchLeader(game)).toUpperCase()} WINS`) : `${name(game.winner).toUpperCase()} ${game.winner === HUMAN ? 'WIN' : 'WINS'} THE ROUND`}</h2>
             <table>
-              <thead><tr><th /><th>Plays</th><th>Win</th><th>Left</th><th>Round</th><th>Total</th></tr></thead>
+              <thead><tr><th /><th /><th>Plays</th><th>Win</th><th>Left</th><th>Round</th><th>Total</th></tr></thead>
               <tbody>
-                {game.roundResult.map((r, i) => (
-                  <tr key={i} className={(over ? matchLeader(game) : game.winner) === i ? 'lead' : ''}>
-                    <td>{name(i)}</td><td>+{r.play}</td><td>{r.bonus ? `+${r.bonus}` : '–'}</td><td>{r.penalty ? `−${r.penalty}` : '–'}</td>
-                    <td><b>{signed(r.total)}</b></td><td><b>{num(m.totals[i])}</b></td>
-                  </tr>
-                ))}
+                {order.map((i, rank) => {
+                  const r = game.roundResult[i];
+                  return (
+                    <tr key={i} className={`${rank === 0 ? 'lead' : ''} ${i === HUMAN ? 'me' : ''}`} style={{ animationDelay: `${0.15 + rank * 0.12}s` }}>
+                      <td className="medal">{MEDALS[rank] || rank + 1}</td>
+                      <td className="who"><Portrait av={AVATARS[i]} you={i === HUMAN} size={26} />{name(i)}</td>
+                      <td>+{r.play}</td><td>{r.bonus ? `+${r.bonus}` : '–'}</td><td>{r.penalty ? `−${r.penalty}` : '–'}</td>
+                      <td><b>{signed(r.total)}</b></td><td className="tot"><b>{num(m.totals[i])}</b></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             {over
-              ? <button className="primary" onClick={() => setGame(null)}>New game</button>
-              : <button className="primary" onClick={startNextRound}>Next round</button>}
+              ? <div className="menu-row"><button className="btn gold" onClick={() => { setGame(null); setTimeout(start, 0); }}>Play again</button><button className="btn ghost" onClick={() => setGame(null)}>Title screen</button></div>
+              : <button className="btn gold" onClick={startNextRound}>Next round ▸</button>}
           </div>
         </div>
       )}
 
+      {paused && (
+        <div className="modal pause" onClick={() => setPaused(false)}>
+          <div className="panel pause-card" onClick={(e) => e.stopPropagation()}>
+            <h2>PAUSED</h2>
+            <button className="btn gold" onClick={() => setPaused(false)}>Resume</button>
+            <button className="btn ghost" onClick={() => setHowTo(true)}>How to play</button>
+            <button className="btn ghost" onClick={toggleMute}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
+            <button className="btn danger" onClick={() => { setPaused(false); setGame(null); }}>Quit to title</button>
+          </div>
+        </div>
+      )}
+      {howTo && <HowTo onClose={() => setHowTo(false)} />}
+
       <div className={`chat ${chatOpen ? '' : 'closed'}`}>
-        <button className="chat-toggle" onClick={() => setChatOpen((o) => !o)}>{chatOpen ? 'Chat ▾' : 'Chat ▸'}</button>
+        <button className="chat-toggle" onClick={() => setChatOpen((o) => !o)}>💬 {chatOpen ? 'Chat ▾' : 'Chat'}</button>
         {chatOpen && (
           <>
             <div className="chat-list">
