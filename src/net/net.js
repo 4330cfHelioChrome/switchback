@@ -4,7 +4,7 @@
 
 // Where the server lives. Set VITE_SERVER_URL at build time to override.
 export const SERVER_URL = import.meta.env.VITE_SERVER_URL
-  || (['localhost', '127.0.0.1'].includes(location.hostname) ? `ws://${location.hostname}:8787/ws` : 'wss://switchback-server.onrender.com/ws');
+  || (['localhost', '127.0.0.1'].includes(location.hostname) ? `ws://${location.hostname}:8787/ws` : 'wss://switchback-online.onrender.com/ws');
 
 function playerId() {
   let id = localStorage.getItem('sb-id');
