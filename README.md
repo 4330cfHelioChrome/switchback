@@ -107,4 +107,4 @@ It listens on port 8787 (or `PORT`). `npm run dev` on localhost connects to it a
 
 ### Hosting
 
-The server runs on Render (free web service: Node, build `cd server && npm ci`, start `node server/index.js`, health check `/health`). Render redeploys it on every push to `main`. A free service sleeps after 15 minutes without visitors; the first player to connect then waits up to about a minute ("Waking up the server...").
+The server runs on Render as `switchback-online` (https://switchback-online.onrender.com, free web service, Singapore: Node, build `cd server && npm ci`, start `node server/index.js`, health check `/health`). Render redeploys it on every push to `main`. A free service sleeps after 15 minutes without visitors; the first player to connect then waits up to about a minute ("Waking up the server...").
