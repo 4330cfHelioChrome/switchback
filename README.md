@@ -22,6 +22,12 @@ npm run build   # production build to dist/
 | `src/game/rules.js` | Pure game logic (setup, play, change, draw). No UI code, so a server can reuse it later. |
 | `src/game/bot.js` | Simple bot: plays the closest fitting card; else draws; else changes. |
 | `src/game/rules.test.js` | Tests (incl. 200 full bot games). |
+| `src/game/lines.js` | What each bot personality says (shared by the local game and the server). |
+| `src/net/net.js` | Browser side of online play: one WebSocket to the server that reconnects by itself; your player id is kept in localStorage so a reload puts you back in your seat. Server address: `VITE_SERVER_URL` at build time, else `ws://localhost:8787/ws` on localhost, else the Render server. |
+| `src/ui/Online.jsx` | Online screens: nickname, create room, join/watch by code, public room list, the room before the game (invite code and link, seats, host settings, Start). |
+| `server/index.js` | Online server: HTTP health check (`/health`) and WebSocket endpoint (`/ws`), using the `ws` package. |
+| `server/rooms.js` | Rooms and the online game. The server is the referee: it runs `rules.js`, keeps the real state, and sends each person only their own hand. |
+| `server/test.js` | End-to-end server tests (real server and WebSocket clients, clock sped up 100×). |
 | `src/App.jsx` | React UI: game flow, HUD (turn bar with timer ring, direction badge, scoreboard, action buttons), splashes, pause menu, results, keyboard shortcuts. |
 | `src/ui/Title.jsx` | Title screen: animated logo, floating real card art, player/round selectors, settings. |
 | `src/ui/HowTo.jsx` | "How to play" rules panel. |
@@ -43,6 +49,7 @@ npm run build   # production build to dist/
 
 ## Changelog
 
+- 0.30.0: Online play (see Online play below). New Node server (`server/`, WebSocket with the `ws` package) that referees the game with the same `rules.js`: nickname login, rooms with 5-letter invite codes and invite links, public room list, spectators, bots in empty seats and in place of players who drop out (you get your seat back when you reconnect), everyone sees each cinematic before the next turn, server-side turn timer, chat and bot chat lines for the whole table. Title screen: PLAY ONLINE button. Bot lines moved to `src/game/lines.js`. CI also runs the server tests.
 - 0.29.0: Cinematics change every time. Each play rolls a new camera move (10 landing shots) and hover style (9: orbit, rise, fly-by, pull-back, top-down, whip, dolly-zoom, handheld, dutch angle), never the same as the last time that card was played; orbit direction, start angle, speed, radius and height are random too. Random twists (1-3 per play): slow motion, double shockwave, blackout before the hit, card spin, zoom punch, quake, swaying horizon. 10% chance of a CRITICAL! hit (gold stamp, light pillar, bigger shake and bursts, slow motion). Title banner enters in one of 4 styles (slam, wave, spread, glitch). Colours shift slightly, burst size and length vary, and cards you have seen twice get a shorter hover. Big moments (winning card, chain of 3+, combos) get more twists and a 30% CRITICAL chance. Tall props (crown, black hole, nova, clockwork, phantom) skip top-down shots so they stay in frame.
 - 0.28.0: Looks like a real game. New title screen (chunky animated logo, slowly turning light rays, real card art floating in 3D, segmented Players/Rounds selectors, big pulsing PLAY button, How to play, sound and graphics switches). New fonts bundled with the game: Lilita One for titles and numbers, Nunito for text (npm packages @fontsource/lilita-one and @fontsource/nunito; no requests to outside font servers). HUD redesign: turn bar with a countdown ring, coloured direction badge with the center card, chunky action buttons with key hints, scoreboard with player portraits and a crown for the leader, game-styled name tags and speech bubbles. Round splash (ROUND 1 OF 3 / FINAL ROUND) and YOUR TURN banner. Pause menu (Esc or the pause button: the timer and bots stop), keyboard shortcuts (C Change, D Draw 1, Enter play combo, Esc cancel/pause), button hover/click sounds. Results screen with medals, portraits, VICTORY heading, Play again / Title screen. Loading screen with progress bar and tips. Compact layout for phones held sideways.
 - 0.27.0: Combos with cinematic cards play as one: all the combo's cards rise together side by side, the camera circles the group, they slam down together and one mixed cinematic plays, led by the strongest card (sky, camera, backdrop) with every card's props, weather, bursts and sounds, and a combined title (e.g. SYNTHWAVE + DESERT SUNSET + SAKURA, COMBO ×3). The score popup now waits until the cinematic is over. Pixel sprites: new light dust and tumbling cherry petals replace the dark ash where it was tinted (sand, petals, spores, frost), and each card's hover aura uses its own colour.
@@ -76,11 +83,28 @@ npm run build   # production build to dist/
 - 0.1.1: GitHub Pages deploy via Actions (.github/workflows/deploy.yml).
 - 0.1.0: New start from switchback-l2. Rules per RULES.md, local play vs 2-5 bots.
 
-## Roadmap (online, not built yet)
+## Online play
 
-Current scope: bot games only. Planned main screen:
+Title screen → **PLAY ONLINE** → pick a nickname (no signup).
 
-- **Play:** the current bot game.
-- **Create room:** room name, number of players, add to public list (yes/no). Creating a room gives an **invite code**; others join with it.
-- **Public room list:** rooms marked public are listed; anyone can join directly.
-- **Ongoing games:** every running game is listed, so others can **spectate**.
+- **Create room:** room name, 3-6 players, 1/3/5 rounds, public or not. You get a 5-letter **invite code**; tap it to copy an invite link (`…?room=CODE`, opening it joins the room).
+- **Join** with a code, or from the **public room list**. **Watch** any room (public list or code) as a spectator: you see the table from the first player's seat, never anyone's hand.
+- **Bots fill seats:** the host can start at any time; empty seats are played by bots. A player who leaves or loses the connection is played by a bot until they come back (same browser: you return to your seat).
+- **Cinematics:** everyone sees every card's cinematic. The server waits until every connected player's table has finished showing a move (with a time limit) before the next turn starts. The 20-second turn timer runs on the server.
+- **Fair play:** the server checks every move with `rules.js`; other players' cards are sent as face-down placeholders, so they cannot be read from the browser.
+
+### Running the server
+
+```bash
+cd server && npm install
+```
+
+```bash
+node server/index.js
+```
+
+It listens on port 8787 (or `PORT`). `npm run dev` on localhost connects to it automatically. Server tests: `cd server && npm test`.
+
+### Hosting
+
+The server runs on Render (free web service: Node, build `cd server && npm ci`, start `node server/index.js`, health check `/health`). Render redeploys it on every push to `main`. A free service sleeps after 15 minutes without visitors; the first player to connect then waits up to about a minute ("Waking up the server...").
