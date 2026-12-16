@@ -7,9 +7,9 @@ const FLOAT = [
   [101, 31, 6, 0.7, 6, 3], [50, 66, 4, 0.65, -6, 1.7], [7, 3, 42, 0.75, 18, 2.6], [100, 93, 40, 0.8, -16, 0.3],
   [77, 40, 80, 0.6, -4, 1.1], [2, 60, 82, 0.7, 8, 2.4],
 ];
-const VERSION = 'v0.29';
+const VERSION = 'v0.30';
 
-function Seg({ value, options, onChange, label, fmt = (v) => v }) {
+export function Seg({ value, options, onChange, label, fmt = (v) => v }) {
   return (
     <div className="seg-row">
       <span className="seg-label">{label}</span>
@@ -22,7 +22,7 @@ function Seg({ value, options, onChange, label, fmt = (v) => v }) {
   );
 }
 
-export default function Title({ count, setCount, rounds, setRounds, roundOptions, safe, setSafe, muted, toggleMute, onPlay, onHowTo }) {
+export default function Title({ count, setCount, rounds, setRounds, roundOptions, safe, setSafe, muted, toggleMute, onPlay, onHowTo, onOnline }) {
   const [art, setArt] = useState({});
   // real card faces, drawn by the same code as the 3D cards (no 3D engine needed)
   useEffect(() => {
@@ -58,6 +58,7 @@ export default function Title({ count, setCount, rounds, setRounds, roundOptions
           <Seg label="Players" value={count} onChange={setCount} options={Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i)} />
           <Seg label="Rounds" value={rounds} onChange={setRounds} options={roundOptions} />
           <button className="btn gold play-btn big-btn" onClick={onPlay}>PLAY</button>
+          <button className="btn online-btn" onClick={onOnline}>PLAY ONLINE<small>with friends · invite code</small></button>
           <div className="menu-row">
             <button className="btn ghost" onClick={onHowTo}>How to play</button>
             <button className="btn ghost" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
