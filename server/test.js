@@ -56,6 +56,7 @@ test('a full online match: room code, bots fill seats, spectator, hidden hands',
     a.send({ t: 'create', name: 'Test table', seats: 4, rounds: 3, public: true });
     const code = (await a.wait((p) => p.room)).code;
     assert.match(code, /^[A-Z2-9]{5}$/);
+    assert.equal(a.msgs.find((m) => m.t === 'welcome').room, null);
     await w.wait((p) => p.msgs.some((m) => m.t === 'rooms' && m.rooms.some((r) => r.code === code))); // listed publicly
     b.send({ t: 'join', code });
     await b.wait((p) => p.room?.seats.length === 2);
@@ -97,6 +98,9 @@ test('a player who drops out is replaced by a bot and can come back to their sea
     await a.wait((p) => p.msgs.filter((m) => m.t === 'game').length > turns + 6, 20000); // the game goes on
     const b2 = player('Ben', { id: 'ben-fixed-id-1' });
     await b2.wait((p) => p.room?.you === 1 && p.game); // back in seat 1 with the current table
+    assert.equal(b2.msgs.find((m) => m.t === 'welcome').room, code); // told that the room still exists
+    b2.send({ t: 'ping' });
+    await b2.wait((p) => p.msgs.some((m) => m.t === 'pong'));
     assert.ok(b2.game.hands[0].every((c) => c > 0));
     a.ws.close(); b2.ws.close();
   } finally { srv.kill(); }
