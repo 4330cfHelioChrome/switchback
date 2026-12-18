@@ -45,12 +45,13 @@ export class Hub {
     if (!c) { c = { id, name: '', online: true, room: null, lastChat: 0 }; this.clients.set(id, c); }
     c.online = true;
     if (cleanName(name)) c.name = cleanName(name);
-    this.send(id, { t: 'welcome', id, name: c.name });
-    const r = c.room && this.rooms.get(c.room);
+    let r = c.room && this.rooms.get(c.room);
+    if (r && !r.seats.some((x) => x.id === id) && !r.watchers.has(id)) r = null;
+    // `room` tells a returning player whether their room still exists (it is gone after a server restart)
+    this.send(id, { t: 'welcome', id, name: c.name, room: r ? r.code : null });
     if (r) {
       const s = r.seats.find((x) => x.id === id);
       if (s) s.online = true;
-      else if (r.state === 'lobby') { c.room = null; this.sendList(id); return; }
       clearTimeout(r.emptyTimer);
       this.sendRoom(r);
       if (r.game) this.sendGame(r, id, null);
@@ -90,6 +91,7 @@ export class Hub {
     const err = (msg) => this.send(id, { t: 'error', msg });
     try {
       switch (m.t) {
+        case 'ping': this.send(id, { t: 'pong' }); break; // keeps the connection (and the hosting) awake
         case 'name': if (cleanName(m.name)) c.name = cleanName(m.name); break;
         case 'list': this.sendList(id); break;
         case 'create': return this.create(c, m);
