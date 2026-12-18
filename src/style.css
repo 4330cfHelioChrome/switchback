@@ -310,3 +310,82 @@ canvas.punch { animation: punch .5s cubic-bezier(.2, 1.4, .4, 1); }
 .bot-slot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); font: 11px var(--display); }
 .wait-host { text-align: center; color: #ffe9b0; margin: 4px 0; }
 .watch-badge { font: 14px var(--display); letter-spacing: .1em; color: #bfefff; background: rgba(40, 160, 220, .35); border-radius: 8px; padding: 4px 10px; }
+
+/* ---- phones held upright: everything stacks around the table instead of over it ---- */
+@media (max-aspect-ratio: 9/10) {
+  .title { align-items: flex-start; overflow-y: auto; }
+  .title-front { padding: 28px 0 40px; width: 100%; }
+  .logo { font-size: min(14.5vw, 70px); white-space: nowrap; }
+  .logo .w1, .logo .w2 { -webkit-text-stroke-width: 2px; }
+  .tagline { font-size: 15px; }
+  .float-card { opacity: .35; }
+  .menu-panel, .online-panel { width: calc(100vw - 24px); min-width: 0; padding: 16px; }
+  .switch { flex-wrap: wrap; text-align: left; justify-content: flex-start; }
+  .switch small { flex-basis: 100%; padding-left: 44px; }
+  .vs { display: none; }
+  .title-foot { position: fixed; }
+  .room-head { flex-wrap: wrap; }
+  .room-code { flex: 1; }
+
+  .topbar { left: 8px; transform: none; top: 8px; }
+  .turnbox { padding: 4px 8px 4px 4px; gap: 6px; }
+  .ring { width: 40px; height: 40px; }
+  .corner-btns { top: 8px; right: 8px; gap: 6px; }
+  .icon-btn { width: 40px; height: 40px; }
+  .log { display: none; }
+  .toast { top: 112px; font-size: 14px; }
+  /* scoreboard: one row of small chips under the top bar */
+  .scores { left: 8px; right: 8px; top: 60px; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 4px 6px; overflow-x: auto; }
+  .scores-head { margin: 0 4px 0 2px; flex-direction: column; font-size: 11px; line-height: 1; }
+  .scores-head span:last-child { display: none; }
+  .score-row { flex: 1; min-width: 0; justify-content: center; gap: 4px; padding: 3px 4px; }
+  .score-row.on { box-shadow: inset 0 -3px 0 var(--gold); }
+  .score-name { display: none; }
+  .scores .portrait { width: 24px; height: 24px; }
+  .score-cards { font-size: 11px; }
+  .score-cards i { display: none; }
+  .score-pts { min-width: 0; font-size: 15px; }
+  /* buttons in one row right above the hand; chat just above them */
+  .hud.actions { top: auto; right: auto; left: 50%; bottom: calc(var(--hand-h, 34%) + 6px); transform: translateX(-50%); flex-direction: row; gap: 8px; }
+  .act { min-width: 0; padding: 6px 12px 6px 6px; }
+  .act-ico { width: 30px; height: 30px; font-size: 17px; }
+  .act-txt { font-size: 16px; }
+  .act-txt small, .act kbd { display: none; }
+  .chat { left: 8px; bottom: calc(var(--hand-h, 34%) + 62px); }
+  .chat:not(.closed) { width: calc(100vw - 16px); }
+  .chat-list { height: 110px; }
+  .splash b { font-size: 13vw; }
+  .bonus-pop b { font-size: 34px; }
+  .bonus-pop.big b { font-size: 42px; }
+  .special { font-size: 11vw; letter-spacing: .06em; }
+  .result-card { padding: 16px 10px; }
+  .result-card h2, .result-card.victory h2 { font-size: 30px; }
+  .result-card table { font-size: 12px; }
+  .result-card th, .result-card td { padding: 4px 3px; }
+  .howto { padding: 16px; }
+  .howto h2 { font-size: 30px; }
+}
+
+/* phones held sideways: the title menu fits without scrolling, the chat stays clear of the scoreboard */
+@media (max-height: 520px) {
+  .logo { font-size: 46px; }
+  .logo.small { font-size: 36px; }
+  .tagline { display: none; }
+  .seg button { padding: 4px 8px; font-size: 16px; }
+  .seg-label { font-size: 16px; }
+  .play-btn { font-size: 22px; padding: 6px; }
+  .online-btn { font-size: 18px; padding: 6px 12px; }
+  .online-btn small { display: none; }
+  .menu-row .btn { font-size: 14px; padding: 6px 12px; }
+  .switch small { display: none; }
+  .online-panel { padding: 12px 16px; gap: 8px; }
+  .chat-list { height: 56px; }
+  .chat:not(.closed) { width: 220px; }
+  .result-card { padding: 10px 16px 12px; }
+  .result-card h2, .result-card.victory h2 { font-size: 28px; margin-bottom: 6px; }
+  .result-card th, .result-card td { padding: 2px 6px; }
+  .result-card .portrait { width: 20px; height: 20px; }
+  .result-card .btn { font-size: 17px; padding: 8px 18px; }
+  .result-kicker { font-size: 11px; }
+}
+.act-txt { white-space: nowrap; }
