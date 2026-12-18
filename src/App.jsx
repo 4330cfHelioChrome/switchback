@@ -455,7 +455,14 @@ export default function App() {
   };
   onNet.current = (m) => {
     switch (m.t) {
-      case 'welcome': tryJoin(); break;
+      case 'welcome':
+        if (!m.room && (gameRef.current || room)) {
+          // the server no longer has our room (it restarted): don't stay on a table that is not running any more
+          setGame(null); setRoom(null); setShowResult(false); setNetTurn(null);
+          setNetErr('The game was lost because the server restarted. Please create or join a room again.');
+        }
+        tryJoin();
+        break;
       case 'rooms': setRooms(m.rooms); break;
       case 'room':
         setRoom(m.room); setNetErr(null);
@@ -599,6 +606,9 @@ export default function App() {
       </div>
 
       {toast && <div className="toast">{toast}</div>}
+      {online && netStatus !== 'open' && (
+        <div className="net-banner">{netStatus === 'elsewhere' ? 'This game is open in another tab.' : 'Connection lost. Reconnecting...'}</div>
+      )}
       {splash && (
         <div key={splash.key} className={`splash ${splash.kind}`}>
           <b>{splash.big}</b>{splash.small && <small>{splash.small}</small>}
