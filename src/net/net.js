@@ -13,11 +13,36 @@ function playerId() {
 }
 
 // onMsg(message), onStatus('connecting' | 'open' | 'closed' | 'elsewhere')
+const PING_MS = 10000; // a heartbeat every 10 s
+const DEAD_MS = 25000; // nothing heard for this long: the connection is dead even if the browser has not noticed
+
 export function connect(name, onMsg, onStatus) {
-  let ws = null, closed = false, retry = 0, queue = [], timer = null;
+  let ws = null, closed = false, retry = 0, queue = [], timer = null, last = Date.now();
   const id = playerId();
+  // drop a connection that went quiet (phone locked, network switched) and open a fresh one now
+  const restart = () => {
+    if (closed) return;
+    if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; try { ws.close(); } catch { /* already gone */ } }
+    clearTimeout(timer);
+    onStatus('closed');
+    open();
+  };
+  const beat = setInterval(() => {
+    if (ws?.readyState !== 1) return;
+    if (Date.now() - last > DEAD_MS) return restart();
+    ws.send('{"t":"ping"}');
+  }, PING_MS);
+  // back from the background: check at once instead of waiting for the next beat
+  const onVisible = () => {
+    if (document.visibilityState !== 'visible' || closed) return;
+    if (ws?.readyState !== 1 || Date.now() - last > PING_MS * 1.5) restart();
+    else ws.send('{"t":"ping"}');
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', onVisible);
   const open = () => {
     onStatus('connecting');
+    last = Date.now();
     ws = new WebSocket(SERVER_URL);
     ws.onopen = () => {
       retry = 0;
@@ -26,7 +51,12 @@ export function connect(name, onMsg, onStatus) {
       queue = [];
       onStatus('open');
     };
-    ws.onmessage = (e) => { try { onMsg(JSON.parse(e.data)); } catch { /* ignore */ } };
+    ws.onmessage = (e) => {
+      last = Date.now();
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      if (m.t !== 'pong') onMsg(m);
+    };
     ws.onclose = (e) => {
       if (closed) return;
       if (e.code === 4000) { onStatus('elsewhere'); return; } // the same player opened the game in another tab
@@ -38,7 +68,11 @@ export function connect(name, onMsg, onStatus) {
     id, name,
     send(m) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else queue.push(m); },
     setName(n) { api.name = n; api.send({ t: 'name', name: n }); },
-    close() { closed = true; clearTimeout(timer); ws?.close(); },
+    close() {
+      closed = true; clearTimeout(timer); clearInterval(beat);
+      document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', onVisible);
+      ws?.close();
+    },
   };
   open();
   return api;
