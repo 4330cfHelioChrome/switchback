@@ -138,7 +138,7 @@ export class Scene3D {
     this.handFrame.quaternion.copy(this.camera.quaternion);
     this.handFrame.updateMatrixWorld(true);
     this.handCam.position.copy(this.handFrame.position); this.handCam.quaternion.copy(this.handFrame.quaternion); this.handCam.updateMatrixWorld(true);
-    this.baseFov = 50;
+    this.baseFov = 50; this.handFov = 50;
     this.shakeAmp = 0;
     this.fovPunch = null;
     this.sway = null;
@@ -251,8 +251,8 @@ export class Scene3D {
   // ---------- layout targets ----------
   handTargets(n) {
     const cam = this.handFrame;
-    const vh = 2 * Math.tan(THREE.MathUtils.degToRad(this.baseFov / 2)) * HAND_DIST;
-    const vw = vh * this.camera.aspect;
+    const vh = 2 * Math.tan(THREE.MathUtils.degToRad(this.handFov / 2)) * HAND_DIST;
+    const vw = vh * this.handCam.aspect;
     const perRow = Math.max(5, Math.floor((vw * 0.94 - CW) / SPACING) + 1);
     const rows = Math.max(1, Math.ceil(n / perRow));
     const size = Math.ceil(n / rows);
@@ -263,7 +263,7 @@ export class Scene3D {
       const len = Math.min(size, n - chunk * size);
       const r = rows - 1 - chunk; // 0 = front row
       const x = (k - (len - 1) / 2) * SPACING;
-      const y = -vh * 0.5 + CH * 0.5 + 0.1 + r * (CH * 0.5);
+      const y = -vh * 0.5 + CH * 0.5 + (this.portrait ? 0.16 : 0.1) + r * (CH * 0.5);
       const z = -HAND_DIST - r * 0.04 + k * 0.003;
       const pos = cam.localToWorld(new THREE.Vector3(x, y, z));
       const quat = cam.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, -(k - (len - 1) / 2) * 0.012)));
@@ -275,6 +275,13 @@ export class Scene3D {
   layoutHand(animate = true, newOnes = new Set()) {
     const nums = [...this.handMap.keys()].sort((a, b) => a - b);
     const t = this.handTargets(nums.length);
+    // tell the page how tall the hand is on screen (CSS --hand-h), so buttons can sit right above it
+    if (t.length) {
+      const hc = this.handCam;
+      hc.position.copy(this.handFrame.position); hc.quaternion.copy(this.handFrame.quaternion); hc.updateMatrixWorld(true);
+      const top = t[0].pos.clone().addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.handFrame.quaternion), CH * 0.55).project(hc);
+      document.documentElement.style.setProperty('--hand-h', `${(((top.y + 1) / 2) * 100).toFixed(1)}%`);
+    } else document.documentElement.style.setProperty('--hand-h', '4%');
     nums.forEach((n, i) => {
       const m = this.handMap.get(n);
       setOnTop(m, true, i);
@@ -650,9 +657,19 @@ export class Scene3D {
     const w = p.clientWidth || 800, h = p.clientHeight || 600;
     this.renderer.setSize(w, h, false);
     this.post?.setSize(w, h, this.dpr);
+    // Phones held upright: the camera sits further back and higher with a wider view, so the whole table
+    // and everyone at it still fit; the hand gets its own wider view so all cards fit across the screen.
+    const a = w / h, tall = a < 0.9;
+    const deg = THREE.MathUtils.radToDeg, rad = THREE.MathUtils.degToRad;
+    this.baseFov = tall ? Math.min(92, 2 * deg(Math.atan(Math.tan(rad(31)) / a))) : a < 1.3 ? 58 : 50;
+    this.handFov = tall ? Math.min(100, 2 * deg(Math.atan(Math.tan(rad(23)) / a))) : this.baseFov;
+    this.portrait = tall;
     pfxUniforms.uPx.value = (h * this.dpr) / (2 * Math.tan((this.baseFov * Math.PI) / 360));
-    this.camera.aspect = w / h; this.handCam.aspect = w / h; this.handCam.updateProjectionMatrix();
-    this.baseFov = w / h < 1 ? 62 : 50;
+    this.handFrame.position.set(0, tall ? 1.8 : 1.35, tall ? 5.5 : 4.7);
+    this.handFrame.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(this.handFrame.position, new THREE.Vector3(0, tall ? -0.25 : -0.05, 0.3), new THREE.Vector3(0, 1, 0)));
+    this.handFrame.updateMatrixWorld(true);
+    this.camera.aspect = a; this.handCam.aspect = a; this.handCam.fov = this.handFov; this.handCam.updateProjectionMatrix();
+    if (!this.showcase?.active) { this.camera.position.copy(this.handFrame.position); this.camera.quaternion.copy(this.handFrame.quaternion); }
     this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
